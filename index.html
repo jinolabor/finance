@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>스마트지노 입금관리 프로그램</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<meta name="robots" content="noindex,nofollow">
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:'Noto Sans KR',system-ui,sans-serif;color:#1B2433;background:#F4F6FA;font-size:14px}
+.wrap{display:flex;flex-wrap:wrap;min-height:100vh}
+nav{flex:1 1 190px;background:#1F3A6E;padding:22px 12px;display:flex;flex-direction:column;gap:4px}
+nav .ttl{color:#fff;font-size:17px;font-weight:700;padding:0 12px 2px}
+nav .sub{color:#C9D6EE;font-size:12px;padding:0 12px 14px}
+nav a{display:block;padding:11px 12px;border-radius:6px;color:#fff;text-decoration:none;font-size:15px}
+nav a.on{background:#2B5CB8;font-weight:700}
+nav .tools{margin-top:auto;display:flex;flex-direction:column;gap:6px;padding-top:18px}
+nav .tools button,nav .tools label{background:transparent;color:#DCE6F7;border:1px solid #5F79AD;border-radius:6px;padding:9px 10px;font:inherit;font-size:13px;cursor:pointer;text-align:center}
+main{flex:999 1 560px;min-width:0;padding:24px 28px 48px;display:flex;flex-direction:column;gap:16px}
+h1{margin:0;font-size:24px;color:#1F3A6E}
+h2{margin:0;font-size:16px}
+.desc{margin:4px 0 0;color:#4A5568;font-size:13px}
+.head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:12px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.sp{justify-content:space-between}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
+.tile{background:#fff;border:1px solid #DDE3EC;border-radius:8px;padding:14px 16px}
+.tile .l{font-size:13px;color:#4A5568}.tile .v{font-size:22px;font-weight:700;margin-top:4px;font-variant-numeric:tabular-nums}.tile .n{font-size:12px;color:#4A5568;margin-top:3px}
+.box{background:#fff;border:1px solid #DDE3EC;border-radius:8px;overflow-x:auto}
+.pad{padding:16px}
+table{border-collapse:collapse;width:100%}
+th{text-align:left;padding:9px 10px;background:#EAF0F9;color:#1F3A6E;border-bottom:2px solid #1F3A6E;white-space:nowrap;font-size:13px;position:sticky;top:0}
+td{padding:7px 10px;border-bottom:1px solid #E3E8F0;white-space:nowrap;vertical-align:middle}
+td.w{white-space:normal;min-width:180px;max-width:360px;font-size:12px;color:#4A5568}
+.r{text-align:right;font-variant-numeric:tabular-nums}
+button,.btn{height:40px;padding:0 14px;border-radius:6px;border:1px solid #B8C2D3;background:#fff;color:#1B2433;font:inherit;font-weight:500;cursor:pointer;display:inline-flex;align-items:center}
+button.p,.btn.p{background:#1F4FA3;border-color:#1F4FA3;color:#fff;font-weight:700}
+button.on{background:#1F3A6E;border-color:#1F3A6E;color:#fff}
+button.sm{height:32px;padding:0 10px;font-size:13px}
+button:disabled{opacity:.5;cursor:default}
+input,select{height:34px;border:1px solid #B8C2D3;border-radius:6px;padding:0 8px;font:inherit;background:#fff;color:#1B2433;max-width:100%}
+input.num{text-align:right;width:110px}
+input[type=checkbox]{height:18px;width:18px}
+.chip{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:700}
+.ok{background:#E6EEFB;color:#1F4FA3}.warn{background:#FFF1DB;color:#8A4B00}.bad{background:#FDE8E6;color:#9F1F14}.mute{background:#EEF1F5;color:#3F4A5C}
+.note{color:#4A5568;font-size:13px;margin:0}
+.drop{background:#fff;border:2px dashed #7C93BD;border-radius:8px;padding:16px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px}
+.bars{display:flex;align-items:flex-end;gap:10px;min-width:600px;height:190px}
+.bars>div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;height:100%}
+.bars .b{width:100%;background:#2B5CB8;border-radius:4px 4px 0 0}
+.bars .t{font-size:11px}.bars .m{font-size:12px;color:#4A5568}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.form label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:#4A5568}
+.form input,.form select{width:100%}
+#msg{position:fixed;right:20px;bottom:20px;background:#1B2433;color:#fff;padding:12px 16px;border-radius:8px;max-width:420px;display:none;z-index:9;font-size:13px}
+.hide{display:none !important}
+#auth{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
+#auth form{background:#fff;border:1px solid #DDE3EC;border-radius:10px;padding:28px;width:100%;max-width:380px;display:flex;flex-direction:column;gap:12px}
+#auth input{height:44px;width:100%}
+#auth button{height:44px;justify-content:center}
+#stat{color:#C9D6EE;font-size:12px;text-align:center;min-height:16px}
+</style>
+</head>
+<body>
+<div id="auth" class="hide"><form id="af"><h1>스마트지노 입금관리</h1><p class="note" id="amsg">등록된 계정으로 로그인하세요.</p><label class="note">이메일<input type="email" id="aem" autocomplete="username" required></label><label class="note">비밀번호<input type="password" id="apw" autocomplete="current-password" required minlength="8"></label><button class="p" type="submit">로그인</button><button type="button" id="asu">처음이면 계정 만들기</button><p class="note">계정 만들기는 대표가 등록해 둔 이메일만 사용할 수 있습니다. 비밀번호는 8자 이상으로 직접 정합니다.</p></form></div>
+<div class="wrap hide" id="wrap">
+<nav>
+<div class="ttl">스마트지노 입금관리</div>
+<div class="sub">대표·팀장 전용</div>
+<div id="navl"></div>
+<div class="tools">
+<button id="bk">백업 파일 내려받기</button>
+<label>백업 파일 불러오기<input type="file" id="rs" accept=".json" class="hide"></label>
+<div id="stat" role="status"></div>
+<button id="out">로그아웃</button>
+</div>
+</nav>
+<main id="app"><p>자료를 불러오는 중입니다…</p></main>
+</div>
+<datalist id="cl"></datalist>
+<div id="msg" role="status"></div>
+<script>
+'use strict';
+const SB=supabase.createClient('https://cgumfcdezinovlgomjvu.supabase.co','sb_publishable_vb3ZEsmIBUzS0h9wCDcc-Q_L0yBBewt');
+let ME=null,USERS=[],VER={},LAST={},saveT=null,saving=false;
+const DOCS=['clients','tx','cms','misc'];
+const MEMBERS=['유재경','이다애','정연이','천유림','김선경','장수현'];
+const CATS=['자문료','CMS','사건·기타','기타 수입','매출 아님','미분류'];
+const HT=[["엑셀 대량 업로드 양식(전자세금계산서-일반(영세율)), 101건 ~ 1000건", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", ""], ["○ 필수항목(주황색)은 반드시 입력하셔야 합니다.\n     > 아래 '항목설명' 및 '올바른 예시' 시트를 참고하여 작성하시기 바랍니다.", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", ""], ["○ 임의로 양식을 변경[행 또는 열 추가 삭제 등]하는 경우 발급시 오류가 발생할 수 있으므로, 정해진 양식으로 작성하시기 바랍니다\n     > 실제 업로드할 DATA는 7행부터 입력하여야 하며, 최대 1000건까지 입력이 가능합니다.(1000건 초과 자료는 다른 파일에 작성 필요)", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", ""], ["     > 거래한 재화 또는 용역에 맞는 전자세금계산서 종류코드(세율종류)를 정확히 입력하셔야 합니다.(영세율에 관한 문의는 관할세무서 부가가치세 담당자에게 문의)\n     > 품목은 1건 이상 입력해야 합니다.\n     > 공급받는자 등록번호는 사업자등록번호, 주민등록번호를 입력할 수 있습니다. \n        외국인의 경우 공급받는자 등록번호(C열)에 '9999999999999'를 입력하시고, 비고란(N열)에  외국인등록번호 또는 여권번호를 입력하시기 바랍니다.\n     > 마지막 열(오른쪽 끝)의 '영수(01), 청구(02)'는 필수 항목이니 누락하지 마시기 바랍니다.(영수 : 대가를 받은 경우, 청구 : 대가를 아직 못 받은 경우)", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", ""], ["○ 처음 사용자께서는 '올바른 예시' 시트에 있는 내용을 복사ᆞ붙여넣기 하신 후 내용을 수정하시면 오류 없이 쉽게 발급하실 수 있습니다.\n     > 오류발생시 '잘못된 예시' 시트에 있는 내용들을 참고하시면 대표적인 오류 원인을 확인할 수 있습니다. \n○ 발급가능한 파일 확장자는 XLS, XLSX 입니다.\n○ 일괄발급에 도움을 받고자 하시면 국세상담센터(국번없이 126번→ 1번 → 2번)로 문의주시기 바랍니다.", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", ""], ["전자세금계산서 종류\n(01:일반, 02:영세율)", "작성일자\n(8자리,\nYYYYMMDD 형식)", "공급받는자 등록번호\n(\"-\" 없이 입력)", "공급받는자 \n종사업장번호", "공급받는자 상호", "공급받는자 성명", "공급받는자 사업장주소", "공급받는자 업태", "공급받는자 종목", "공급받는자 이메일1", "공급받는자 이메일2", "공급가액\n합계", "세액\n합계", "비고", "일자1\n(2자리, 작성년월 제외)", "품목1", "규격1", "수량1", "단가1", "공급가액1", "세액1", "품목비고1", "일자2\n(2자리, 작성년월 제외)", "품목2", "규격2", "수량2", "단가2", "공급가액2", "세액2", "품목비고2", "일자3\n(2자리, 작성년월 제외)", "품목3", "규격3", "수량3", "단가3", "공급가액3", "세액3", "품목비고3", "일자4\n(2자리, 작성년월 제외)", "품목4", "규격4", "수량4", "단가4", "공급가액4", "세액4", "품목비고4", "현금", "수표", "어음", "외상미수금", "영수(01),\n청구(02)"]];
+const VIEWS=[['deposits','입금내역'],['invoice','발행 관리'],['unpaid','미납 거래처'],['fees','수수료 정산'],['sales','매출 집계'],['clients','거래처 기준정보']];
+let S=null, view='deposits', ym='2026-11', uym='2026-10', ui={depF:'all',invDay:'all',unF:'bad',mem:'이다애',clQ:'',clSt:'진행',edit:null};
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const won=n=>(n==null||isNaN(n))?'—':Math.round(n).toLocaleString('ko-KR');
+const norm=s=>String(s||'').replace(/\(주\)|㈜|주식회사|\(유\)|유한회사|<주>|주\)|\(주|\s|\(|\)|,|\./g,'');
+const chip=(t,k)=>`<span class="chip ${k}">${esc(t)}</span>`;
+function toast(t){const m=$('#msg');m.textContent=t;m.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>m.style.display='none',5000)}
+function docData(k){return k==='clients'?S.clients:k==='tx'?S.tx:k==='cms'?{cms:S.cms,cmsYear:S.cmsYear}:{manual:S.manual,alias:S.alias,inv:S.inv,closed:S.closed,invOpt:S.invOpt}}
+function setStat(t){$('#stat').textContent=t}
+function save(){setStat('저장 대기 중…');clearTimeout(saveT);saveT=setTimeout(flush,1200)}
+async function flush(){
+  if(saving){save();return}saving=true;setStat('저장 중…');
+  try{for(const k of DOCS){const d=docData(k),js=JSON.stringify(d);if(js===LAST[k])continue;
+      const r=VER[k]==null?await SB.from('dep_docs').insert({key:k,data:d}).select('version'):await SB.from('dep_docs').update({data:d}).eq('key',k).eq('version',VER[k]).select('version');
+      if(r.error)throw r.error;
+      if(!r.data.length){toast('다른 사람이 같은 자료를 먼저 수정했습니다. 최신 자료를 다시 불러왔으니, 방금 한 수정은 다시 입력해 주세요.');await loadDocs();buildIdx();render();setStat('최신 자료로 바꿈');saving=false;return}
+      VER[k]=r.data[0].version;LAST[k]=js}
+    setStat('저장됨 '+new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'}))}
+  catch(e){setStat('저장 실패');toast('저장하지 못했습니다: '+((e&&e.message)||e))}
+  saving=false}
+async function loadDocs(){
+  const r=await SB.from('dep_docs').select('key,data,version');if(r.error)throw r.error;
+  const m={};VER={};r.data.forEach(x=>{m[x.key]=x.data;VER[x.key]=x.version});
+  if(!m.clients||!m.tx)return false;
+  const mi=m.misc||{},c=m.cms||{};
+  S={clients:m.clients,tx:m.tx,cms:c.cms||[],cmsYear:c.cmsYear||null,manual:mi.manual||[],alias:mi.alias||{},inv:mi.inv||{},closed:mi.closed||{},invOpt:mi.invOpt||{item:'자문수수료',rc:'02'}};
+  LAST={};DOCS.forEach(k=>{if(VER[k]!=null)LAST[k]=JSON.stringify(docData(k))});return true}
+function addMonth(s,d){let[y,m]=s.split('-').map(Number);m+=d;while(m<1){m+=12;y--}while(m>12){m-=12;y++}return y+'-'+String(m).padStart(2,'0')}
+
+/* ---------- 거래처 연결 ---------- */
+let IDX=null;
+function buildIdx(){
+  const name={},al={},cal={},byId={};
+  S.clients.forEach(c=>{byId[c.id]=c;(name[norm(c.name)]=name[norm(c.name)]||[]).push(c);(c.al||[]).forEach(a=>al[norm(a)]=c);(c.cal||[]).forEach(a=>cal[norm(a)]=c)});
+  IDX={name,al,cal,byId,cache:{}};
+  $('#cl').innerHTML=S.clients.map(c=>`<option value="${esc(c.name)}" label="${c.st==='진행'?'':'종료'}">`).join('');
+}
+function matchName(n,kind){
+  const k=norm(n),ck=kind+'|'+k;if(ck in IDX.cache)return IDX.cache[ck];
+  let c=null;
+  if(kind==='bank'&&k in S.alias){c=S.alias[k]?IDX.byId[S.alias[k]]||null:null}
+  else{
+    c=(kind==='cms'?IDX.cal[k]:IDX.al[k])||null;
+    if(!c){let cs=IDX.name[k];
+      if(!cs&&k.length>=3){cs=[];for(const kk in IDX.name)if(kk.length>=3&&(kk.startsWith(k)||k.startsWith(kk)))cs.push(...IDX.name[kk])}
+      if(cs&&cs.length)c=cs.slice().sort((a,b)=>(a.st!=='진행')-(b.st!=='진행'))[0]}
+  }
+  return IDX.cache[ck]=c;
+}
+const txClient=t=>/CMS/.test(t.n)?null:matchName(t.n,'bank');
+function txCat(t){
+  if(t.cat)return t.cat;
+  if(/CMS/.test(t.n))return'CMS';
+  if(/예금결산|이자/.test(t.k+t.n)||/반환/.test(t.m||''))return'매출 아님';
+  if(/사무대$|사무대행/.test(t.n))return'기타 수입';
+  if(t.mem)return'사건·기타';
+  return txClient(t)?'자문료':'미분류';
+}
+
+/* ---------- 발행 금액 ---------- */
+function isTarget(c,m){return c.st==='진행'&&c.fee>0&&(!c.first||c.first<=m)&&(!c.end||c.end>=m)&&(!c.q||c.q.includes(+m.slice(5)))}
+function invAmt(c,m){
+  const e=(S.inv[m]||{})[c.id]||{};
+  if(e.amt!=null)return e.amt;
+  if(c.var){if(e.q==null||e.q==='')return null;return c.var.base+c.var.unit*e.q+c.var.extra}
+  return c.q?c.fee*3:c.fee;
+}
+function invSet(m,id,k,v){S.inv[m]=S.inv[m]||{};S.inv[m][id]=S.inv[m][id]||{};if(v===null)delete S.inv[m][id][k];else S.inv[m][id][k]=v}
+function issueDate(c,m){const[y,mo]=m.split('-').map(Number),last=new Date(y,mo,0).getDate();let d=parseInt(c.day);if(/말/.test(c.day||''))d=last;if(!d)d=25;return m+'-'+String(Math.min(d,last)).padStart(2,'0')}
+const varText=c=>!c.var?'고정':(c.var.base?`기본 ${won(c.var.base)} + `:'')+`${c.var.label} × ${won(c.var.unit)}`+(c.var.extra?` + ${won(c.var.extra)}`:'');
+
+/* ---------- 화면 ---------- */
+function monthBar(u){return `<div class="row"><button data-act="mon" data-d="-1" data-u="${u?1:''}" aria-label="이전 달">◀</button><input type="month" value="${u?uym:ym}" data-act="ym" data-u="${u?1:''}" aria-label="기준 월"><button data-act="mon" data-d="1" data-u="${u?1:''}" aria-label="다음 달">▶</button></div>`}
+function head(t,d,u){return `<div class="head"><div><h1>${t}</h1><p class="desc">${d}</p></div>${monthBar(u)}</div>`}
+function tiles(a){return '<div class="tiles">'+a.map(x=>`<div class="tile"><div class="l">${x[0]}</div><div class="v">${x[1]}</div><div class="n">${x[2]||''}</div></div>`).join('')+'</div>'}
+
+function vDeposits(){
+  const rows=S.tx.map((t,i)=>[t,i]).filter(x=>x[0].d.slice(0,7)===ym);
+  let sum=0,auto=0,cms=0,need=0;
+  rows.forEach(([t])=>{sum+=t.a;const c=txCat(t);if(c==='CMS')cms++;else if(c==='미분류')need++;else auto++});
+  const show=ui.depF==='need'?rows.filter(x=>txCat(x[0])==='미분류'):rows;
+  const body=show.map(([t,i])=>{const c=txClient(t),cat=txCat(t),isC=cat==='CMS';
+    return `<tr><td>${esc(t.d.slice(5))}</td><td>${esc(t.n)}</td><td class="r">${won(t.a)}</td>
+<td>${isC?'<span class="note">효성CMS 파일로 거래처별 확인</span>':`<input list="cl" value="${esc(c?c.name:'')}" placeholder="거래처 선택" data-act="setc" data-i="${i}" aria-label="연결 거래처" style="width:190px">`}</td>
+<td><select data-act="cat" data-i="${i}" aria-label="구분">${CATS.map(x=>`<option${x===cat?' selected':''}>${x}</option>`).join('')}</select></td>
+<td><select data-act="mem" data-i="${i}" aria-label="담당 구성원"><option value="">—</option>${MEMBERS.map(x=>`<option${x===t.mem?' selected':''}>${x}</option>`).join('')}</select></td>
+<td><input type="month" value="${esc(t.ym||'')}" data-act="tym" data-i="${i}" aria-label="귀속월" style="width:140px"></td>
+<td><input class="num" inputmode="numeric" value="${t.fee?won(t.fee):''}" data-act="fee" data-i="${i}" aria-label="수수료"></td>
+<td>${cat==='미분류'?chip('확인 필요','warn'):isC?chip('CMS','mute'):cat==='매출 아님'||cat==='기타 수입'?chip(cat,'mute'):chip(t.mem?'수수료 지정':'연결됨','ok')}</td>
+<td class="w">${esc(t.m||'')}</td></tr>`}).join('');
+  return head('입금내역','은행 파일을 올리면 새 거래만 추가하고 거래처와 자동으로 연결합니다. 금액은 통장 입금액(부가세 포함)입니다.')+
+  tiles([['이번 달 입금',won(sum)+'원',rows.length+'건'],['자동 연결·분류',auto+'건',''],['CMS집금',cms+'건','효성CMS 파일로 거래처별 확인'],['확인 필요',need+'건','거래처를 한 번 지정하면 같은 입금자는 자동 연결']])+
+  `<div class="drop"><div><b>파일 올리기</b><div class="note">은행 거래내역 엑셀 또는 효성CMS 회원별 수납 현황 엑셀을 선택하세요. 이미 들어온 거래는 건너뜁니다.</div></div>
+<div class="row"><label class="btn p">은행 파일 선택<input type="file" accept=".xlsx,.xls,.csv" data-act="upBank" class="hide"></label><label class="btn">효성CMS 파일 선택<input type="file" accept=".xlsx,.xls,.csv" data-act="upCms" class="hide"></label></div></div>
+<div class="row sp"><h2>입금 목록</h2><div class="row"><button class="sm ${ui.depF==='all'?'on':''}" data-act="depF" data-v="all">전체</button><button class="sm ${ui.depF==='need'?'on':''}" data-act="depF" data-v="need">확인 필요만</button></div></div>
+<div class="box"><table><thead><tr><th>일시</th><th>입금자명</th><th class="r">입금액</th><th>연결된 거래처</th><th>구분</th><th>담당</th><th>귀속월</th><th class="r">수수료</th><th>상태</th><th>메모</th></tr></thead><tbody>${body||'<tr><td colspan="10">이 달의 입금 내역이 없습니다.</td></tr>'}</tbody></table></div>
+<p class="note">담당 구성원을 고르면 수수료가 공급가액의 20%로 채워지며, 직접 고칠 수 있습니다.</p>`;
+}
+
+function vInvoice(){
+  const tg=S.clients.filter(c=>isTarget(c,ym));
+  const days=[...new Set(tg.map(c=>c.day||'미지정'))].sort((a,b)=>(parseInt(a)||99)-(parseInt(b)||99));
+  let sup=0,wait=0,done=0;
+  tg.forEach(c=>{const a=invAmt(c,ym);if(a==null)wait++;else sup+=a;if(((S.inv[ym]||{})[c.id]||{}).done)done++});
+  const show=tg.filter(c=>ui.invDay==='all'||(c.day||'미지정')===ui.invDay||(ui.invDay==='var'&&c.var)).sort((a,b)=>(!!b.var-!!a.var)||issueDate(a,ym).localeCompare(issueDate(b,ym))||a.name.localeCompare(b.name,'ko'));
+  const body=show.map(c=>{const e=(S.inv[ym]||{})[c.id]||{},a=invAmt(c,ym);
+    return `<tr><td>${esc(c.name)}</td><td>${esc(issueDate(c,ym).slice(5))}${c.day?'':' '+chip('발행일 미지정','bad')}</td><td>${esc(c.q?'분기 발행(3개월분)':varText(c))}</td>
+<td>${c.var?`<input class="num" inputmode="numeric" value="${e.q==null?'':esc(e.q)}" placeholder="${esc(c.var.label)}" data-act="q" data-id="${c.id}" aria-label="${esc(c.var.label)}" style="width:90px">`:''}</td>
+<td><input class="num" inputmode="numeric" value="${a==null?'':won(a)}" data-act="amt" data-id="${c.id}" aria-label="공급가액"></td>
+<td class="r">${a==null?'—':won(a*0.1)}</td>
+<td>${a==null?chip('입력 대기','warn'):e.done?chip('발행 완료','ok'):chip('발행 예정','mute')}</td>
+<td><input type="checkbox" ${e.done?'checked':''} ${a==null?'disabled':''} data-act="done" data-id="${c.id}" aria-label="발행 완료"></td></tr>`}).join('');
+  return head('발행 관리','발행일별 세금계산서 발행 대상을 자동으로 묶습니다. 변동 거래처는 인원·현장 수를 넣으면 금액이 계산됩니다.')+
+  tiles([['발행 대상',tg.length+'곳','진행 중 거래처'],['공급가액 합계',won(sup)+'원','부가세 포함 '+won(sup*1.1)+'원'],['입력 대기',wait+'곳','변동 거래처'],['발행 완료',done+'곳',`${tg.length-done}곳 남음`]])+
+  `<div class="row sp"><div class="row"><button class="sm ${ui.invDay==='all'?'on':''}" data-act="invDay" data-v="all">전체</button><button class="sm ${ui.invDay==='var'?'on':''}" data-act="invDay" data-v="var">변동 거래처</button>${days.map(d=>`<button class="sm ${ui.invDay===d?'on':''}" data-act="invDay" data-v="${esc(d)}">${esc(d)} (${tg.filter(c=>(c.day||'미지정')===d).length})</button>`).join('')}</div>
+<div class="row"><label class="note">품목 <input value="${esc(S.invOpt.item)}" data-act="optItem" aria-label="품목" style="width:130px"></label><label class="note">영수/청구 <select data-act="optRc" aria-label="영수 또는 청구"><option value="02"${S.invOpt.rc==='02'?' selected':''}>청구</option><option value="01"${S.invOpt.rc==='01'?' selected':''}>영수</option></select></label><button data-act="doneAll">보이는 목록 발행 완료 표시</button><button class="p" data-act="xInv">홈택스 일괄발급 엑셀 내려받기</button></div></div>
+<div class="box"><table><thead><tr><th>거래처</th><th>작성일</th><th>금액 방식</th><th>입력</th><th class="r">공급가액</th><th class="r">세액</th><th>상태</th><th>완료</th></tr></thead><tbody>${body||'<tr><td colspan="8">발행 대상이 없습니다.</td></tr>'}</tbody></table></div>
+<p class="note">공급가액 칸을 직접 고치면 그 달에만 적용됩니다. 매달 적용할 금액은 거래처 기준정보에서 바꾸세요. 내려받는 엑셀은 홈택스 일괄발급 양식(101건~1000건용) 그대로이며, 위에서 고른 발행일 목록만 들어갑니다. 올리기 전에 홈택스 화면에서 건수와 합계를 확인하세요.</p>`;
+}
+
+function unpaidRows(){
+  const y=uym.slice(0,4),M=+uym.slice(5),dir={},cms={},lastD={};
+  S.tx.forEach(t=>{if(t.d.slice(0,4)!==y||t.d.slice(0,7)>uym||txCat(t)!=='자문료')return;const c=txClient(t);if(!c)return;dir[c.id]=(dir[c.id]||0)+t.a;if(!lastD[c.id]||t.d>lastD[c.id])lastD[c.id]=t.d});
+  if(String(S.cmsYear)===y)S.cms.forEach(m=>{const c=matchName(m.n,'cms');if(!c)return;cms[c.id]=(cms[c.id]||0)+m.ms.slice(0,M).reduce((s,x)=>s+x[0],0)});
+  return S.clients.filter(c=>c.st==='진행'&&c.fee>0).map(c=>{
+    let s=1;if(c.first){if(c.first.slice(0,4)>y)return null;if(c.first.slice(0,4)===y)s=+c.first.slice(5)}
+    let exp=0;for(let m=s;m<=M;m++){const k=y+'-'+String(m).padStart(2,'0');const e=(S.inv[k]||{})[c.id]||{};let a=e.amt!=null?e.amt:(c.var&&e.q!=null&&e.q!==''?c.var.base+c.var.unit*e.q+c.var.extra:c.fee);exp+=Math.round(a*1.1)}
+    const got=(dir[c.id]||0)+(cms[c.id]||0),diff=got-exp+(c.adj||0),mf=Math.round(c.fee*1.1);
+    return{c,exp,dir:dir[c.id]||0,cms:cms[c.id]||0,diff,mf,last:lastD[c.id]||'',st:diff<0?'bad':diff>=mf*2?'over':'ok'};
+  }).filter(Boolean);
+}
+function vUnpaid(){
+  const rs=unpaidRows(),bad=rs.filter(r=>r.st==='bad'),over=rs.filter(r=>r.st==='over');
+  const show=(ui.unF==='bad'?bad:ui.unF==='over'?over:rs).slice().sort((a,b)=>a.diff-b.diff);
+  const body=show.map(r=>`<tr><td>${esc(r.c.name)}</td><td>${esc(r.c.pay||'')}${r.c.cd?' ('+esc(r.c.cd)+')':''}</td><td class="r">${won(r.mf)}</td><td class="r">${won(r.exp)}</td><td class="r">${won(r.cms)}</td><td class="r">${won(r.dir)}</td>
+<td><input class="num" inputmode="numeric" value="${r.c.adj?won(r.c.adj):''}" placeholder="0" data-act="adj" data-id="${r.c.id}" aria-label="조정액"></td>
+<td class="r"><b>${won(r.diff)}</b></td><td>${r.st==='bad'?chip('미납 의심','bad'):r.st==='over'?chip('추가 입금 확인','warn'):chip('정상','ok')}</td><td>${esc(r.last.slice(0,10))}</td><td class="w">${esc(r.c.var?'변동 금액 거래처 · ':'')}${esc((r.c.note||'').slice(0,90))}</td></tr>`).join('');
+  const arr=S.clients.filter(c=>c.arr).map(c=>`<tr><td>${esc(c.name)}</td><td>${esc(c.st)}</td><td class="w" style="max-width:none">${esc(c.arr)}</td></tr>`).join('');
+  const y=uym.slice(0,4);
+  return head('미납 거래처',`${y}년 1월부터 ${+uym.slice(5)}월까지의 청구 누계와, 같은 기간에 들어온 CMS 수납·이체 입금 누계를 비교합니다.`,true)+
+  tiles([['미납 의심',bad.length+'곳',won(-bad.reduce((s,r)=>s+r.diff,0))+'원'],['추가 입금 확인',over.length+'곳','2개월분 이상 더 들어온 곳'],['정상',(rs.length-bad.length-over.length)+'곳',''],['비교 대상',rs.length+'곳','진행 중 거래처']])+
+  (String(S.cmsYear)!==y?`<p class="note">${y}년 효성CMS 수납 자료가 없어 CMS 거래처는 모두 미납으로 보입니다. 해당 연도 CMS 파일을 올려 주세요.</p>`:'')+
+  `<div class="row sp"><div class="row"><button class="sm ${ui.unF==='bad'?'on':''}" data-act="unF" data-v="bad">미납 의심</button><button class="sm ${ui.unF==='over'?'on':''}" data-act="unF" data-v="over">추가 입금 확인</button><button class="sm ${ui.unF==='all'?'on':''}" data-act="unF" data-v="all">전체</button></div><button data-act="xUnpaid">엑셀 내려받기</button></div>
+<div class="box"><table><thead><tr><th>거래처</th><th>납부 방식</th><th class="r">월 청구액</th><th class="r">청구 누계</th><th class="r">CMS 수납</th><th class="r">이체 입금</th><th class="r">조정액</th><th class="r">차액</th><th>상태</th><th>최근 이체일</th><th>메모</th></tr></thead><tbody>${body||'<tr><td colspan="11">해당하는 거래처가 없습니다.</td></tr>'}</tbody></table></div>
+<p class="note">청구 누계는 현재 월 자문료를 기준으로 계산하므로, 연중에 금액이 바뀐 거래처는 차액이 실제와 다를 수 있습니다. 확인한 뒤 조정액 칸에 차이만큼 넣으면(예: 100,000) 차액에 반영됩니다. 추가 입금 확인은 사건 수수료처럼 자문료가 아닌 입금이 자문료로 분류된 경우가 많으니, 입금내역에서 구분을 '사건·기타'로 바꾸면 빠집니다. 말일 약정 CMS는 월말이 지나야 수납되므로, 이번 달은 다음 달 초 CMS 파일을 올린 뒤에 보세요.</p>
+<h2>미납 정리 메모가 있는 거래처</h2><div class="box"><table><thead><tr><th>거래처</th><th>상태</th><th>미납 정리</th></tr></thead><tbody>${arr}</tbody></table></div>`;
+}
+
+function feeRows(mem,m){
+  const a=[];
+  S.tx.forEach((t,i)=>{if(t.mem===mem&&t.ym===m)a.push({d:t.d.slice(0,10),n:t.n,memo:t.m||'',amt:t.a,sup:t.sup||Math.round(t.a/1.1),fee:t.fee||0,i})});
+  S.manual.forEach((x,j)=>{if(x.mem===mem&&x.ym===m)a.push({d:'수기',n:x.m,memo:'',amt:null,sup:null,fee:x.fee,j})});
+  return a;
+}
+function vFees(){
+  const rows=feeRows(ui.mem,ym),tot=rows.reduce((s,r)=>s+r.fee,0),ck=ui.mem+'|'+ym,closed=!!S.closed[ck];
+  const all=MEMBERS.map(m=>[m,feeRows(m,ym).reduce((s,r)=>s+r.fee,0)]);
+  const body=rows.map(r=>`<tr><td>${esc(r.d)}</td><td>${esc(r.n)}</td><td class="r">${won(r.amt)}</td><td class="r">${won(r.sup)}</td><td class="r"><b>${won(r.fee)}</b></td><td class="w">${esc(r.memo)}</td><td>${r.j!=null&&!closed?`<button class="sm" data-act="delMan" data-j="${r.j}">삭제</button>`:''}</td></tr>`).join('');
+  return head('수수료 정산','입금내역에서 담당 구성원과 귀속월을 지정한 건이 구성원별·월별로 모입니다.')+
+  `<div class="row">${MEMBERS.map(m=>`<button class="${m===ui.mem?'on':''}" data-act="memTab" data-v="${m}">${m}</button>`).join('')}</div>`+
+  tiles([[`${esc(ui.mem)} · ${+ym.slice(5)}월분 수수료`,won(tot)+'원',rows.length+'건'],['이 달 전체 구성원 합계',won(all.reduce((s,x)=>s+x[1],0))+'원',all.filter(x=>x[1]).map(x=>esc(x[0])+' '+won(x[1])).join(' · ')||'지정된 건 없음'],['마감 상태',closed?'정산완료':'정산 전',closed?'수기 항목 추가·삭제가 잠겨 있습니다':'']])+
+  `<div class="row sp"><h2>${+ym.slice(5)}월분 정산 내역</h2><div class="row"><button data-act="xFees">정산표 엑셀 내려받기</button><button class="p" data-act="close">${closed?'마감 취소':'정산완료 처리'}</button></div></div>
+<div class="box"><table><thead><tr><th>입금일</th><th>입금자명·내용</th><th class="r">입금액</th><th class="r">공급가액</th><th class="r">수수료</th><th>메모</th><th></th></tr></thead><tbody>${body||'<tr><td colspan="7">이 달에 지정된 건이 없습니다.</td></tr>'}<tr><td><b>합계</b></td><td></td><td></td><td></td><td class="r"><b>${won(tot)}</b></td><td></td><td></td></tr></tbody></table></div>
+${closed?'':`<div class="box pad"><h2>통장 입금 없는 항목 추가</h2><div class="row" style="margin-top:10px"><input id="mnT" placeholder="내용 (예: 아스포 중처법)" aria-label="내용" style="width:260px"><input id="mnA" class="num" inputmode="numeric" placeholder="수수료" aria-label="수수료"><button data-act="addMan">추가</button><button data-act="copyMan">지난달 수기 항목 복사</button></div></div>`}`;
+}
+
+function vSales(){
+  const y=ym.slice(0,4),ms=Array.from({length:12},()=>({자문료:0,CMS:0,'사건·기타':0,'기타 수입':0,'매출 아님':0,미분류:0,n:0})),by={};
+  S.tx.forEach(t=>{if(t.d.slice(0,4)!==y)return;const m=+t.d.slice(5,7)-1,c=txCat(t);ms[m][c]+=t.a;ms[m].n++;if(c==='자문료'||c==='사건·기타'){const cl=txClient(t),k=cl?cl.name:t.n;by[k]=(by[k]||0)+t.a}});
+  if(String(S.cmsYear)===y)S.cms.forEach(m=>{const c=matchName(m.n,'cms'),k=c?c.name:m.n,s=m.ms.reduce((a,x)=>a+x[0],0);by[k]=(by[k]||0)+s});
+  const rev=m=>m.자문료+m.CMS+m['사건·기타'],tot=ms.reduce((s,m)=>s+rev(m),0),mx=Math.max(1,...ms.map(rev));
+  const bars=ms.map((m,i)=>`<div><div class="t">${rev(m)?(rev(m)/1e6).toFixed(1):''}</div><div class="b" style="height:${Math.round(rev(m)/mx*150)}px"></div><div class="m">${i+1}월</div></div>`).join('');
+  const body=ms.map((m,i)=>`<tr><td>${i+1}월</td><td class="r">${m.n}</td><td class="r">${won(m.자문료)}</td><td class="r">${won(m.CMS)}</td><td class="r">${won(m['사건·기타'])}</td><td class="r"><b>${won(rev(m))}</b></td><td class="r">${won(rev(m)/1.1)}</td><td class="r">${won(m['기타 수입'])}</td><td class="r">${won(m['매출 아님'])}</td><td class="r">${won(m.미분류)}</td></tr>`).join('');
+  const top=Object.entries(by).sort((a,b)=>b[1]-a[1]).slice(0,30).map((x,i)=>`<tr><td>${i+1}</td><td>${esc(x[0])}</td><td class="r">${won(x[1])}</td><td class="r">${won(x[1]/1.1)}</td></tr>`).join('');
+  const un=ms.reduce((s,m)=>s+m.미분류,0);
+  return head('매출 집계',`${y}년 입금을 구분별·거래처별로 집계합니다. 매출은 자문료(이체)·CMS·사건·기타 수수료의 합입니다.`)+
+  tiles([[y+'년 매출 입금 누계',won(tot)+'원','부가세 제외 약 '+won(tot/1.1)+'원'],['CMS집금',won(ms.reduce((s,m)=>s+m.CMS,0))+'원',tot?Math.round(ms.reduce((s,m)=>s+m.CMS,0)/tot*100)+'%':''],['아직 미분류',won(un)+'원','입금내역에서 분류하면 매출에 반영']])+
+  `<div class="box pad"><h2>${y}년 월별 매출 입금</h2><p class="desc">단위: 백만 원 (부가세 포함)</p><div style="overflow-x:auto"><div class="bars">${bars}</div></div></div>
+<div class="row sp"><h2>월별 집계</h2><button data-act="xSales">엑셀 내려받기</button></div>
+<div class="box"><table><thead><tr><th>월</th><th class="r">건수</th><th class="r">자문료(이체)</th><th class="r">CMS</th><th class="r">사건·기타</th><th class="r">매출 합계</th><th class="r">부가세 제외</th><th class="r">기타 수입</th><th class="r">매출 아님</th><th class="r">미분류</th></tr></thead><tbody>${body}</tbody></table></div>
+<h2>거래처별 입금액 상위 30곳</h2><div class="box"><table><thead><tr><th>순위</th><th>거래처</th><th class="r">입금액</th><th class="r">부가세 제외</th></tr></thead><tbody>${top}</tbody></table></div>
+<p class="note">거래처별 금액은 이체 입금과 효성CMS 회원별 수납액을 합친 것입니다. 부가세 제외 금액은 입금액을 1.1로 나눈 값입니다.</p>`;
+}
+
+function vClients(){
+  const q=norm(ui.clQ),list=S.clients.filter(c=>(ui.clSt==='all'||c.st===ui.clSt)&&(!q||norm(c.name).includes(q)||String(c.biz).includes(ui.clQ)));
+  const e=ui.edit?IDX.byId[ui.edit]:null;
+  const f=(l,k,v,t)=>`<label>${l}<input data-k="${k}" value="${esc(v==null?'':v)}" ${t||''}></label>`;
+  const form=e?`<div class="box pad"><div class="row sp"><h2>${esc(e.name)} 수정</h2><button class="sm" data-act="edClose">닫기</button></div><div class="form" id="ef" style="margin-top:12px">
+${f('거래처명','name',e.name)}${f('사업자번호','biz',e.biz)}${f('대표자','ceo',e.ceo)}
+<label>상태<select data-k="st"><option${e.st==='진행'?' selected':''}>진행</option><option${e.st==='종료'?' selected':''}>종료</option></select></label>
+${f('월 자문료(공급가액)','fee',e.fee,'inputmode="numeric"')}
+<label>납부 방식<select data-k="pay"><option${e.pay==='CMS'?' selected':''}>CMS</option><option${e.pay==='이체'?' selected':''}>이체</option><option value=""${!e.pay?' selected':''}>—</option></select></label>
+${f('CMS 약정일','cd',e.cd)}${f('발행일 (예: 25일, 말일)','day',e.day)}${f('계약 시작월 (예: 2026-12)','first',e.first)}${f('종료월','end',e.end)}${f('세금계산서 메일','mail',e.mail)}
+${f('입금자 별칭 (쉼표로 구분)','al',(e.al||[]).join(', '))}${f('CMS 회원명 (쉼표로 구분)','cal',(e.cal||[]).join(', '))}
+<label>금액 방식<select data-k="vt"><option value=""${!e.var?' selected':''}>고정</option><option value="head"${e.var&&e.var.t==='head'?' selected':''}>변동: 신고 인원</option><option value="site"${e.var&&e.var.t==='site'?' selected':''}>변동: 현장 수</option></select></label>
+${f('변동: 기본 금액','vb',e.var?e.var.base:'','inputmode="numeric"')}${f('변동: 단가','vu',e.var?e.var.unit:'','inputmode="numeric"')}${f('변동: 추가 금액','vx',e.var?e.var.extra:'','inputmode="numeric"')}
+${f('미납 정리 메모','arr',e.arr)}${f('메모','note',e.note)}</div>
+<div class="row" style="margin-top:12px"><button class="p" data-act="edSave">저장</button></div></div>`:'';
+  const body=list.map(c=>`<tr><td>${esc(c.name)}</td><td>${esc(c.biz)}</td><td>${c.st==='진행'?chip('진행','ok'):chip('종료','mute')}</td><td class="r">${c.fee?won(c.fee):''}</td><td>${esc(c.pay||'')}${c.cd?' ('+esc(c.cd)+')':''}</td><td>${esc(c.day||'')}</td><td>${c.var?chip('변동','warn'):''}</td><td>${esc(c.end||'')}</td><td class="w">${esc((c.note||'').slice(0,110))}</td><td><button class="sm" data-act="ed" data-id="${c.id}">수정</button></td></tr>`).join('');
+  const act=S.clients.filter(c=>c.st==='진행');
+  return `<div class="head"><div><h1>거래처 기준정보</h1><p class="desc">발행·미납·매출 화면이 모두 이 정보를 기준으로 계산합니다.</p></div><button class="p" data-act="newC">새 거래처 추가</button></div>`+
+  tiles([['진행',act.length+'곳',''],['종료',(S.clients.length-act.length)+'곳',''],['월 자문료 합계',won(act.reduce((s,c)=>s+c.fee,0))+'원','공급가액 · 변동 거래처는 최근 금액']])+form+
+  `<div class="row"><input id="clQ" value="${esc(ui.clQ)}" placeholder="거래처명·사업자번호 검색" data-act="clQ" aria-label="검색" style="width:260px">${[['진행','진행'],['종료','종료'],['all','전체']].map(x=>`<button class="sm ${ui.clSt===x[0]?'on':''}" data-act="clSt" data-v="${x[0]}">${x[1]}</button>`).join('')}<span class="note">${list.length}곳</span></div>
+<div class="box"><table><thead><tr><th>거래처</th><th>사업자번호</th><th>상태</th><th class="r">월 자문료</th><th>납부</th><th>발행일</th><th>금액</th><th>종료월</th><th>메모</th><th></th></tr></thead><tbody>${body}</tbody></table></div>`;
+}
+
+function vUsers(){
+  return `<div class="head"><div><h1>사용자 관리</h1><p class="desc">여기에 등록된 이메일만 계정을 만들어 이 프로그램을 쓸 수 있습니다.</p></div></div>
+<div class="box"><table><thead><tr><th>이메일</th><th>구분</th><th>등록일</th><th></th></tr></thead><tbody>${USERS.map(u=>`<tr><td>${esc(u.email)}</td><td>${u.role==='owner'?chip('대표','ok'):chip('사용자','mute')}</td><td>${esc(String(u.created_at||'').slice(0,10))}</td><td>${u.role==='owner'?'':`<button class="sm" data-act="delUser" data-v="${esc(u.email)}">삭제</button>`}</td></tr>`).join('')}</tbody></table></div>
+<div class="box pad"><h2>사용자 추가</h2><div class="row" style="margin-top:10px"><input type="email" id="nue" placeholder="추가할 사람의 이메일" aria-label="이메일" style="width:280px"><button class="p" data-act="addUser">추가</button></div><p class="note" style="margin-top:10px">추가한 뒤 그분이 로그인 화면에서 "처음이면 계정 만들기"로 비밀번호를 직접 정하면 됩니다. 삭제하면 바로 접근이 막힙니다.</p></div>`;
+}
+async function loadUsers(){const r=await SB.from('dep_users').select('email,role,created_at').order('created_at');USERS=r.data||[];return USERS}
+function render(){
+  const vs=ME&&ME.role==='owner'?[...VIEWS,['users','사용자 관리']]:VIEWS;
+  $('#navl').innerHTML=vs.map(v=>`<a href="#${v[0]}" class="${v[0]===view?'on':''}">${v[1]}</a>`).join('');
+  $('#app').innerHTML=({deposits:vDeposits,invoice:vInvoice,unpaid:vUnpaid,fees:vFees,sales:vSales,clients:vClients,users:vUsers})[view]();
+}
+
+/* ---------- 파일 ---------- */
+async function dl(filename,data){
+  try{const u=URL.createObjectURL(data instanceof Blob?data:new Blob([data])),a=document.createElement('a');a.href=u;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000)}
+  catch(e){toast('내려받지 못했습니다: '+((e&&e.message)||''))}
+}
+function xlsx(name,sheet,aoa){const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(aoa),sheet);dl(name,XLSX.write(wb,{type:'array',bookType:'xlsx'}))}
+function readSheet(file){return file.arrayBuffer().then(b=>{const wb=XLSX.read(b,{type:'array'});return XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:false,defval:''})})}
+const toNum=v=>{const n=parseFloat(String(v).replace(/[^0-9.\-]/g,''));return isNaN(n)?0:n};
+async function upBank(file){
+  const rows=await readSheet(file),hi=rows.findIndex(r=>r.some(c=>/거래일시|거래일자/.test(c))&&r.some(c=>/맡기신|입금/.test(c)));
+  if(hi<0){toast('은행 거래내역 형식을 알아보지 못했습니다. "거래일시"와 "맡기신금액"(또는 입금액) 열이 필요합니다.');return}
+  const h=rows[hi],col=re=>h.findIndex(c=>re.test(c)),cd=col(/거래일시|거래일자/),cn=col(/기재내용/)>=0?col(/기재내용/):col(/내용|입금자|의뢰인/),ck=col(/^적요$/),ca=col(/맡기신|입금/);
+  const have={};S.tx.forEach(t=>{const k=t.d+'|'+t.n+'|'+t.a;have[k]=(have[k]||0)+1});
+  const seen={};let add=0;
+  rows.slice(hi+1).forEach(r=>{const m=String(r[cd]).match(/(\d{4})[.\-\/](\d{1,2})[.\-\/](\d{1,2})\s*(\d{1,2}:\d{2})?/);const a=toNum(r[ca]);if(!m||a<=0)return;
+    const d=`${m[1]}-${m[2].padStart(2,'0')}-${m[3].padStart(2,'0')} ${m[4]||'00:00'}`,n=String(r[cn]||'').trim(),k=d+'|'+n+'|'+a;seen[k]=(seen[k]||0)+1;
+    if(seen[k]>(have[k]||0)){S.tx.push({d,k:ck>=0?String(r[ck]||''):'',n,a,m:'',mem:'',ym:'',fee:0,sup:0});add++}});
+  S.tx.sort((a,b)=>b.d.localeCompare(a.d));save();buildIdx();render();toast(`새 거래 ${add}건을 추가했습니다.`+(add?'':' 모두 이미 들어와 있는 거래입니다.'));
+}
+async function upCms(file){
+  const rows=await readSheet(file),hi=rows.findIndex(r=>r.some(c=>/회원명/.test(c))&&r.some(c=>/^0?1월$/.test(c)));
+  if(hi<0){toast('효성CMS 회원별 수납 현황 형식을 알아보지 못했습니다. "회원명"과 "01월"~"12월" 열이 필요합니다.');return}
+  const h=rows[hi],cn=h.findIndex(c=>/회원명/.test(c)),c1=h.findIndex(c=>/^0?1월$/.test(c)),cb=h.findIndex(c=>/기본금액/.test(c)),cdy=h.findIndex(c=>/약정일/.test(c)),out=[];
+  rows.slice(hi+1).forEach(r=>{const n=String(r[cn]||'').trim();if(!n)return;const ms=[];for(let i=0;i<12;i++){const m=String(r[c1+i]||'').match(/([\d,]+)원\s*\/\s*(\d+)건/);ms.push(m?[toNum(m[1]),+m[2]]:[0,0])}out.push({n,day:String(r[cdy]||''),base:toNum(r[cb]),ms})});
+  if(!out.length){toast('회원 정보를 찾지 못했습니다.');return}
+  S.cms=out;S.cmsYear=+ym.slice(0,4);save();buildIdx();render();
+  const un=out.filter(m=>!matchName(m.n,'cms')).map(m=>m.n);
+  toast(`${S.cmsYear}년 CMS 회원 ${out.length}곳을 반영했습니다.`+(un.length?` 거래처와 연결되지 않은 회원: ${un.slice(0,5).join(', ')}${un.length>5?' 외':''}. 거래처 기준정보의 "CMS 회원명"에 추가하세요.`:''));
+}
+
+/* ---------- 동작 ---------- */
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-act]');if(!b||b.tagName==='INPUT'||b.tagName==='SELECT')return;const a=b.dataset.act,v=b.dataset.v;
+  if(a==='mon'){if(b.dataset.u)uym=addMonth(uym,+b.dataset.d);else ym=addMonth(ym,+b.dataset.d)}
+  else if(a==='depF')ui.depF=v;else if(a==='invDay')ui.invDay=v;else if(a==='unF')ui.unF=v;else if(a==='memTab')ui.mem=v;else if(a==='clSt')ui.clSt=v;
+  else if(a==='doneAll'){S.clients.filter(c=>isTarget(c,ym)&&(ui.invDay==='all'||(c.day||'미지정')===ui.invDay||(ui.invDay==='var'&&c.var))).forEach(c=>{if(invAmt(c,ym)!=null)invSet(ym,c.id,'done',true)});save()}
+  else if(a==='xInv'){const o=S.invOpt,list=S.clients.filter(c=>isTarget(c,ym)&&invAmt(c,ym)!=null&&(ui.invDay==='all'||(c.day||'미지정')===ui.invDay||(ui.invDay==='var'&&c.var))).sort((x,y)=>issueDate(x,ym).localeCompare(issueDate(y,ym))||x.name.localeCompare(y.name,'ko'));
+    if(!list.length){toast('내보낼 발행 대상이 없습니다.');return}
+    const noBiz=list.filter(c=>!/^\d{10}$/.test(String(c.biz).replace(/\D/g,'')));
+    const rows=list.map(c=>{const sp=Math.round(invAmt(c,ym)),tx=Math.round(sp*0.1),d=issueDate(c,ym),r=Array(51).fill('');
+      r[0]='01';r[1]=d.replace(/-/g,'');r[2]=String(c.biz).replace(/\D/g,'');r[4]=c.name;r[5]=c.ceo||'';r[7]=c.kind||'';r[9]=(c.mail||'').trim();r[11]=String(sp);r[12]=String(tx);r[14]=d.slice(8);r[15]=o.item;r[19]=String(sp);r[20]=String(tx);r[50]=o.rc;return r});
+    const wb=XLSX.utils.book_new(),ws=XLSX.utils.aoa_to_sheet([...HT,...rows]);Object.keys(ws).forEach(k=>{if(k[0]!=='!'){ws[k].t='s';ws[k].v=String(ws[k].v)}});
+    XLSX.utils.book_append_sheet(wb,ws,'엑셀업로드양식');dl(`홈택스 일괄발급_${ym}${ui.invDay==='all'?'':'_'+ui.invDay}.xlsx`,XLSX.write(wb,{type:'array',bookType:'xlsx'}));
+    if(noBiz.length)toast('사업자번호가 10자리가 아닌 거래처가 있습니다: '+noBiz.map(c=>c.name).join(', '));
+    return}
+  else if(a==='xUnpaid'){xlsx(`미납 거래처_${uym}.xlsx`,'미납',[['거래처','납부 방식','월 청구액','청구 누계','CMS 수납','이체 입금','조정액','차액','상태'],...unpaidRows().sort((x,y)=>x.diff-y.diff).map(r=>[r.c.name,r.c.pay,r.mf,r.exp,r.cms,r.dir,r.c.adj||0,r.diff,r.st==='bad'?'미납 의심':r.st==='over'?'추가 입금 확인':'정상'])]);return}
+  else if(a==='xFees'){const rs=feeRows(ui.mem,ym);xlsx(`수수료 정산표_${ui.mem}_${ym}.xlsx`,'정산표',[['입금일','입금자명·내용','입금액','공급가액','수수료','메모'],...rs.map(r=>[r.d,r.n,r.amt,r.sup,r.fee,r.memo]),['합계','','','',rs.reduce((s,r)=>s+r.fee,0),'']]);return}
+  else if(a==='xSales'){const y=ym.slice(0,4),agg={};S.tx.forEach(t=>{if(t.d.slice(0,4)!==y)return;const k=t.d.slice(0,7);agg[k]=agg[k]||{};const c=txCat(t);agg[k][c]=(agg[k][c]||0)+t.a});
+    xlsx(`매출 집계_${y}.xlsx`,'월별',[['월',...CATS],...Object.keys(agg).sort().map(k=>[k,...CATS.map(c=>agg[k][c]||0)])]);return}
+  else if(a==='close'){const k=ui.mem+'|'+ym;if(S.closed[k])delete S.closed[k];else S.closed[k]=true;save()}
+  else if(a==='addMan'){const t=$('#mnT').value.trim(),f=toNum($('#mnA').value);if(!t||!f){toast('내용과 수수료를 입력하세요.');return}S.manual.push({mem:ui.mem,ym,fee:f,m:t});save()}
+  else if(a==='copyMan'){const p=addMonth(ym,-1),src=S.manual.filter(x=>x.mem===ui.mem&&x.ym===p);if(!src.length){toast('지난달 수기 항목이 없습니다.');return}src.forEach(x=>S.manual.push({mem:x.mem,ym,fee:x.fee,m:x.m.replace(/\d\d년\s*\d+월분/,'').trim()}));save()}
+  else if(a==='delMan'){S.manual.splice(+b.dataset.j,1);save()}
+  else if(a==='addUser'){const em=$('#nue').value.trim().toLowerCase();if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)){toast('이메일 주소를 확인해 주세요.');return}
+    SB.from('dep_users').insert({email:em,role:'member'}).then(async r=>{if(r.error)toast('추가하지 못했습니다: '+r.error.message);else toast(em+' 을(를) 추가했습니다.');await loadUsers();render()});return}
+  else if(a==='delUser'){SB.from('dep_users').delete().eq('email',v).then(async r=>{if(r.error)toast('삭제하지 못했습니다: '+r.error.message);await loadUsers();render()});return}
+  else if(a==='ed'){ui.edit=b.dataset.id;render();window.scrollTo(0,0);return}
+  else if(a==='edClose')ui.edit=null;
+  else if(a==='newC'){const c={id:'n'+Date.now(),name:'새 거래처',biz:'',ceo:'',kind:'',st:'진행',fee:0,pay:'이체',cd:'',day:'25일',first:ym,last:'',end:'',prev:'',arr:'',al:[],cal:[],mail:'',note:'',var:null};S.clients.unshift(c);ui.edit=c.id;ui.clSt='all';save();buildIdx()}
+  else if(a==='edSave'){const c=IDX.byId[ui.edit],g=k=>document.querySelector(`#ef [data-k="${k}"]`).value.trim();
+    ['name','biz','ceo','st','pay','cd','day','first','end','mail','arr','note'].forEach(k=>c[k]=g(k));c.fee=toNum(g('fee'));
+    c.al=g('al').split(',').map(s=>s.trim()).filter(Boolean);c.cal=g('cal').split(',').map(s=>s.trim()).filter(Boolean);
+    const vt=g('vt');c.var=vt?{t:vt,base:toNum(g('vb')),unit:toNum(g('vu')),extra:toNum(g('vx')),label:vt==='head'?'신고 인원':'현장 수'}:null;
+    if(c.st==='종료')c.fee=0;ui.edit=null;save();buildIdx();toast('저장했습니다.')}
+  else return;
+  render();
+});
+document.addEventListener('change',e=>{
+  const el=e.target,a=el.dataset.act;if(!a)return;
+  if(a==='ym'){if(el.value){if(el.dataset.u)uym=el.value;else ym=el.value}}
+  else if(a==='upBank'){if(el.files[0])upBank(el.files[0]);return}
+  else if(a==='upCms'){if(el.files[0])upCms(el.files[0]);return}
+  else if(a==='clQ'){ui.clQ=el.value}
+  else if(['setc','cat','mem','tym','fee'].includes(a)){const t=S.tx[+el.dataset.i];
+    if(a==='setc'){const v=el.value.trim(),c=S.clients.find(x=>x.name===v);if(v&&!c){toast('목록에 있는 거래처명을 골라 주세요.');render();return}S.alias[norm(t.n)]=c?c.id:'';IDX.cache={};delete t.cat}
+    else if(a==='cat')t.cat=el.value;
+    else if(a==='mem'){t.mem=el.value;if(t.mem){if(!t.ym)t.ym=t.d.slice(0,7);if(!t.fee){t.sup=t.sup||Math.round(t.a/1.1);t.fee=Math.round(t.sup*0.2)}}else{t.ym='';t.fee=0}}
+    else if(a==='tym')t.ym=el.value;
+    else if(a==='fee')t.fee=toNum(el.value);
+  }
+  else if(a==='q'){invSet(ym,el.dataset.id,'q',el.value===''?null:toNum(el.value));invSet(ym,el.dataset.id,'amt',null)}
+  else if(a==='amt'){invSet(ym,el.dataset.id,'amt',el.value===''?null:toNum(el.value))}
+  else if(a==='done'){invSet(ym,el.dataset.id,'done',el.checked?true:null)}
+  else if(a==='optItem'){S.invOpt.item=el.value.trim()||'자문수수료'}
+  else if(a==='optRc'){S.invOpt.rc=el.value}
+  else if(a==='adj'){IDX.byId[el.dataset.id].adj=toNum(el.value)}
+  else return;
+  save();render();
+});
+$('#bk').addEventListener('click',()=>dl(`입금관리 백업_${new Date().toISOString().slice(0,10)}.json`,JSON.stringify(S)));
+$('#rs').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{const o=JSON.parse(await f.text());if(!o.clients||!o.tx)throw 0;S={clients:o.clients,tx:o.tx,cms:o.cms||[],cmsYear:o.cmsYear||null,manual:o.manual||[],alias:o.alias||{},inv:o.inv||{},closed:o.closed||{},invOpt:o.invOpt||{item:'자문수수료',rc:'02'}};save();buildIdx();render();toast('백업 파일을 불러왔습니다.')}catch(x){toast('백업 파일을 읽지 못했습니다.')}});
+$('#out').addEventListener('click',async()=>{clearTimeout(saveT);await flush();await SB.auth.signOut();location.reload()});
+window.addEventListener('hashchange',route);
+function route(){const h=location.hash.slice(1);view=VIEWS.some(v=>v[0]===h)||(h==='users'&&ME&&ME.role==='owner')?h:'deposits';if(S)render()}
+function showLogin(msg){$('#wrap').classList.add('hide');$('#auth').classList.remove('hide');if(msg)$('#amsg').textContent=msg}
+async function enter(){
+  const u=(await SB.auth.getUser()).data.user;if(!u){showLogin();return}
+  await loadUsers();ME=USERS.find(x=>x.email.toLowerCase()===String(u.email).toLowerCase())||null;
+  if(!ME){await SB.auth.signOut();showLogin('이 계정('+u.email+')은 사용 권한이 없습니다. 대표에게 이메일 등록을 요청하세요.');return}
+  $('#auth').classList.add('hide');$('#wrap').classList.remove('hide');
+  let ok=false;try{ok=await loadDocs()}catch(e){$('#app').innerHTML='<p>자료를 불러오지 못했습니다. 페이지를 새로 고쳐 주세요.</p>';return}
+  if(!ok){S=null;$('#navl').innerHTML='';$('#app').innerHTML=`<h1>기초 자료 넣기</h1><p class="desc">아직 저장된 자료가 없습니다. 전달받은 기초자료 파일(.json)을 한 번만 선택하면 됩니다.</p><div class="drop"><div><b>기초자료 파일 선택</b><div class="note">파일의 거래처·입금내역·CMS 자료가 저장소에 올라갑니다.</div></div><label class="btn p">파일 선택<input type="file" accept=".json" id="seed" class="hide"></label></div>`;
+    $('#seed').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{const o=JSON.parse(await f.text());if(!o.clients||!o.tx)throw 0;
+      S={clients:o.clients,tx:o.tx,cms:o.cms||[],cmsYear:o.cmsYear||null,manual:o.manual||[],alias:o.alias||{},inv:o.inv||{},closed:o.closed||{},invOpt:o.invOpt||{item:'자문수수료',rc:'02'}};LAST={};start();await flush()}catch(x){toast('기초자료 파일을 읽지 못했습니다.')}});return}
+  start();setStat('불러옴')}
+function start(){const last=S.tx.reduce((m,t)=>t.d>m?t.d:m,'');if(last){ym=last.slice(0,7);uym=addMonth(ym,-1)}buildIdx();route();render()}
+$('#af').addEventListener('submit',async e=>{e.preventDefault();$('#amsg').textContent='로그인 중…';
+  const r=await SB.auth.signInWithPassword({email:$('#aem').value.trim(),password:$('#apw').value});
+  if(r.error){$('#amsg').textContent=/confirm/i.test(r.error.message)?'메일로 받은 확인 링크를 먼저 눌러 주세요.':'이메일 또는 비밀번호가 맞지 않습니다.';return}
+  $('#apw').value='';enter()});
+$('#asu').addEventListener('click',async()=>{const em=$('#aem').value.trim(),pw=$('#apw').value;
+  if(!em||pw.length<8){$('#amsg').textContent='이메일과 8자 이상 비밀번호를 입력한 뒤 눌러 주세요.';return}
+  const r=await SB.auth.signUp({email:em,password:pw,options:{emailRedirectTo:location.origin+location.pathname}});
+  if(r.error){$('#amsg').textContent='계정을 만들지 못했습니다: '+r.error.message;return}
+  if(r.data.session){enter();return}
+  $('#amsg').textContent='확인 메일을 보냈습니다. 메일의 링크를 누른 뒤 이 화면에서 로그인하세요.'});
+(async()=>{const r=await SB.auth.getSession();if(r.data.session)enter();else showLogin()})();
+</script>
+</body>
+</html>
