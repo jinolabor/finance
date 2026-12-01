@@ -100,7 +100,7 @@ const won=n=>(n==null||isNaN(n))?'—':Math.round(n).toLocaleString('ko-KR');
 const norm=s=>String(s||'').replace(/\(주\)|㈜|주식회사|\(유\)|유한회사|<주>|주\)|\(주|\s|\(|\)|,|\./g,'');
 const chip=(t,k)=>`<span class="chip ${k}">${esc(t)}</span>`;
 function toast(t){const m=$('#msg');m.textContent=t;m.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>m.style.display='none',5000)}
-function docData(k){return k==='pay'?S.pay:k==='clients'?S.clients:k==='tx'?S.tx:k==='cms'?{cms:S.cms,cmsYear:S.cmsYear}:{manual:S.manual,alias:S.alias,inv:S.inv,closed:S.closed,invOpt:S.invOpt,rates:S.rates||{}}}
+function docData(k){return k==='pay'?S.pay:k==='clients'?S.clients:k==='tx'?S.tx:k==='cms'?{cms:S.cms,cmsYear:S.cmsYear}:{manual:S.manual,alias:S.alias,inv:S.inv,closed:S.closed,invOpt:S.invOpt,rates:S.rates||{},mst:S.mst||{}}}
 function setStat(t){$('#stat').textContent=t}
 function save(){setStat('저장 대기 중…');clearTimeout(saveT);saveT=setTimeout(flush,1200)}
 async function flush(){
@@ -118,14 +118,14 @@ async function loadDocs(){
   const m={};VER={};r.data.forEach(x=>{m[x.key]=x.data;VER[x.key]=x.version});
   if(!m.clients||!m.tx)return false;
   const mi=m.misc||{},c=m.cms||{};
-  S={clients:m.clients,tx:m.tx,cms:c.cms||[],cmsYear:c.cmsYear||null,manual:mi.manual||[],alias:mi.alias||{},inv:mi.inv||{},closed:mi.closed||{},invOpt:mi.invOpt||{item:'자문수수료',rc:'02'},rates:mi.rates||{},pay:m.pay||{months:{}}};
+  S={clients:m.clients,tx:m.tx,cms:c.cms||[],cmsYear:c.cmsYear||null,manual:mi.manual||[],alias:mi.alias||{},inv:mi.inv||{},closed:mi.closed||{},invOpt:mi.invOpt||{item:'자문수수료',rc:'02'},rates:mi.rates||{},mst:mi.mst||{},pay:m.pay||{months:{}}};
   LAST={};DOCS.forEach(k=>{if(VER[k]!=null)LAST[k]=JSON.stringify(docData(k))});return true}
 function addMonth(s,d){let[y,m]=s.split('-').map(Number);m+=d;while(m<1){m+=12;y--}while(m>12){m-=12;y++}return y+'-'+String(m).padStart(2,'0')}
 
 /* ---------- 거래처 연결 ---------- */
 let IDX=null;
 function buildIdx(){
-  S.rates=S.rates||{};S.pay=S.pay||{months:{}};S.pay.months=S.pay.months||{};
+  S.rates=S.rates||{};S.mst=S.mst||{};S.pay=S.pay||{months:{}};S.pay.months=S.pay.months||{};
   const name={},al={},cal={},byId={};
   S.clients.forEach(c=>{byId[c.id]=c;(name[norm(c.name)]=name[norm(c.name)]||[]).push(c);(c.al||[]).forEach(a=>al[norm(a)]=c);(c.cal||[]).forEach(a=>cal[norm(a)]=c)});
   IDX={name,al,cal,byId,cache:{}};
@@ -154,12 +154,13 @@ function txCat(t){
 }
 
 /* ---------- 발행 금액 ---------- */
-function isTarget(c,m){return c.st==='진행'&&c.fee>0&&(!c.first||c.first<=m)&&(!c.end||c.end>=m)&&(!c.q||c.q.includes(+m.slice(5)))}
+function feeAt(c,k){const h=c.hist;if(!h||!h.length)return c.fee;let f=null;for(const e of h)if(e.from<=k)f=e.fee;return f!=null?f:h[0].fee}
+function isTarget(c,m){return c.st==='진행'&&feeAt(c,m)>0&&(!c.first||c.first<=m)&&(!c.end||c.end>=m)&&(!c.q||c.q.includes(+m.slice(5)))}
 function invAmt(c,m){
   const e=(S.inv[m]||{})[c.id]||{};
   if(e.amt!=null)return e.amt;
   if(c.var){if(e.q==null||e.q==='')return null;return c.var.base+c.var.unit*e.q+c.var.extra}
-  return c.q?c.fee*3:c.fee;
+  return c.q?feeAt(c,m)*3:feeAt(c,m);
 }
 function invSet(m,id,k,v){S.inv[m]=S.inv[m]||{};S.inv[m][id]=S.inv[m][id]||{};if(v===null)delete S.inv[m][id][k];else S.inv[m][id][k]=v}
 function issueDate(c,m){const o=(S.inv[m]||{})[c.id];if(o&&o.d&&o.d.slice(0,7)===m)return o.d;const[y,mo]=m.split('-').map(Number),last=new Date(y,mo,0).getDate();let d=parseInt(c.day);if(/말/.test(c.day||''))d=last;if(!d)d=25;return m+'-'+String(Math.min(d,last)).padStart(2,'0')}
@@ -173,30 +174,34 @@ function tiles(a){return '<div class="tiles">'+a.map(x=>`<div class="tile"><div 
 const supOf=t=>t.sup||Math.round(t.a/1.1);
 const rateOf=t=>t.rate!=null?t.rate:(t.fee&&supOf(t)?Math.round(t.fee/supOf(t)*1000)/10:'');
 const memRate=m=>S.rates[m]!=null?S.rates[m]:20;
-function expAmt(c,k){const e=(S.inv[k]||{})[c.id]||{};const a=e.amt!=null?e.amt:(c.var&&e.q!=null&&e.q!==''?c.var.base+c.var.unit*e.q+c.var.extra:c.fee);return Math.round(a*1.1)}
+function expAmt(c,k){const e=(S.inv[k]||{})[c.id]||{};const a=e.amt!=null?e.amt:(c.var&&e.q!=null&&e.q!==''?c.var.base+c.var.unit*e.q+c.var.extra:feeAt(c,k));return Math.round(a*1.1)}
 function monthStatus(c,y,list,asOf){
   if(!c||c.st!=='진행'||!(c.fee>0))return null;
   if(c.pay==='CMS'&&String(S.cmsYear)!==y&&!list.some(x=>x.how==='이체'&&x.cat==='자문료'))return'nocms';
   let s=1;if(c.first){if(c.first.slice(0,4)>y)return null;if(c.first.slice(0,4)===y)s=+c.first.slice(5)}
   const pays=list.filter(x=>x.how==='CMS'||x.cat==='자문료').map(x=>({d:x.how==='CMS'?x.d+'-31':x.d.slice(0,10),a:x.a})).sort((a,b)=>a.d.localeCompare(b.d));
-  const prevA=addMonth(asOf,-1),out=[];let target=0,pi=0,cum=c.adj||0;
+  const prevA=addMonth(asOf,-1),out=[],cmsM={},ov=S.mst[c.id]||{};let target=0,pi=0,cum=c.adj||0;
+  list.forEach(x=>{if(x.how==='CMS'){const mm=+x.d.slice(5,7);cmsM[mm]=(cmsM[mm]||0)+x.a}});
   for(let m=1;m<=12;m++){const k=y+'-'+String(m).padStart(2,'0');
     if(m<s){out.push({st:'none',t:m+'월 · 자문 시작 전'});continue}
     if(k>asOf){out.push({st:'none',t:m+'월 · 아직 오지 않은 달'});continue}
-    const due=expAmt(c,k);target+=due;let pd='';
+    if(ov[k]==='ok'){out.push({st:'mok',t:m+'월분 · 수기로 정상 처리함'});continue}
+    const full=expAmt(c,k);let due=full,less='';if(cmsM[m]){if(cmsM[m]<full*0.95)less=` · CMS 수납 ${won(cmsM[m])}원 (기준 ${won(full)}원보다 적음)`;due=Math.min(full,cmsM[m])}
+    target+=due;let pd='';
     while(cum<target-due*0.05&&pi<pays.length){cum+=pays[pi].a;pd=pays[pi].d;pi++}
-    if(cum>=target-due*0.05)out.push({st:'ok',t:`${m}월분 ${won(due)}원 · 정상 입금`+(pd?` (${pd.slice(5,7)}월 입금분까지 반영)`:'')});
+    if(ov[k]==='bad')out.push({st:'bad',t:`${m}월분 ${won(full)}원 · 수기로 미납 처리함`});
+    else if(cum>=target-due*0.05)out.push({st:'ok',t:`${m}월분 ${won(due)}원 · 정상 입금`+less});
     else if(k===asOf)out.push({st:'wait',t:`${m}월분 ${won(due)}원 · 입금 대기 (이번 달)`});
     else if(k===prevA)out.push({st:'sus',t:`${m}월분 ${won(due)}원 · 미납 의심 (부족 ${won(target-cum)}원)`});
     else out.push({st:'bad',t:`${m}월분 ${won(due)}원 · 미납 (누적 부족 ${won(target-cum)}원)`})}
   return out}
-const MS={ok:['#FFFFFF','#1F4FA3','●','정상 입금'],sus:['#FFF3D6','#8A5200','▲','미납 의심'],bad:['#FBE4E1','#A3241A','✕','미납'],wait:['#EEF1F5','#55627A','–','입금 대기'],none:['#F7F9FC','#A9B3C3','','']};
+const MS={ok:['#FFFFFF','#1F4FA3','●','정상 입금'],mok:['#FFFFFF','#1F4FA3','◆','수기 정상 처리'],sus:['#FFF3D6','#8A5200','▲','미납 의심'],bad:['#FBE4E1','#A3241A','✕','미납'],wait:['#EEF1F5','#55627A','–','입금 대기'],none:['#F7F9FC','#A9B3C3','','']};
 const msCell=(k,inner,title)=>`<span ${title?`title="${esc(title)}"`:''} style="width:30px;height:34px;display:flex;flex-direction:column;align-items:center;justify-content:center;background:${MS[k][0]};box-shadow:inset -1px 0 0 #C9D3E2;font-size:10px;line-height:1.2;color:#55627A">${inner}</span>`;
 function msStrip(ms){if(ms==='nocms')return'<span class="note">이 연도 CMS 자료 없음</span>';if(!ms)return'<span></span>';
-  return '<span style="display:inline-flex;border:1px solid #9FB0C9;border-radius:3px;overflow:hidden;width:max-content" role="img" aria-label="'+esc(ms.filter(x=>x.st!=='none').map(x=>x.t).join(', '))+'">'+ms.map((x,i)=>msCell(x.st,`${i+1}월<b style="font-size:${x.st==='ok'?9:12}px;color:${MS[x.st][1]}">${MS[x.st][2]||'&nbsp;'}</b>`,x.t)).join('')+'</span>'}
+  return '<span style="display:inline-flex;border:1px solid #9FB0C9;border-radius:3px;overflow:hidden;width:max-content" role="img" aria-label="'+esc(ms.filter(x=>x.st!=='none').map(x=>x.t).join(', '))+'">'+ms.map((x,i)=>msCell(x.st,`${i+1}월<b style="font-size:${x.st==='ok'||x.st==='mok'?9:12}px;color:${MS[x.st][1]}">${MS[x.st][2]||'&nbsp;'}</b>`,x.t)).join('')+'</span>'}
 function vByClient(){
   const y=ym.slice(0,4),g={},q=norm(ui.coQ);
-  S.tx.forEach(t=>{if(t.d.slice(0,4)!==y||/CMS/.test(t.n))return;const c=txClient(t),k=c?c.id:'x:'+t.n;(g[k]=g[k]||{c,name:c?c.name:t.n,list:[]}).list.push({d:t.d.slice(0,16),a:t.a,how:'이체',cat:txCat(t),memo:(c&&norm(c.name)!==norm(t.n)?'입금자명 '+t.n+' ':'')+(t.m||'')})});
+  S.tx.forEach(t=>{if(t.d.slice(0,4)!==y||/CMS/.test(t.n))return;const c=txClient(t),k=c?c.id:'x:'+t.n;(g[k]=g[k]||{c,name:c?c.name:t.n,list:[]}).list.push({i:S.tx.indexOf(t),man:!!t.man,d:t.d.slice(0,16),a:t.a,how:'이체',cat:txCat(t),memo:(c&&norm(c.name)!==norm(t.n)?'입금자명 '+t.n+' ':'')+(t.m||'')})});
   if(String(S.cmsYear)===y)S.cms.forEach(m=>{const c=matchName(m.n,'cms'),k=c?c.id:'x:'+m.n,o=g[k]=g[k]||{c,name:c?c.name:m.n,list:[]};m.ms.forEach((x,i)=>{if(x[1])o.list.push({d:y+'-'+String(i+1).padStart(2,'0'),a:x[0],how:'CMS',n:x[1],cat:'CMS 수납',memo:(x[1]>1?x[1]+'건 수납 ':'')+(c&&norm(c.name)!==norm(m.n)?'CMS 회원명 '+m.n:'')})})});
   const asOf=S.tx.reduce((m,t)=>t.d>m?t.d:m,'').slice(0,7);let nBad=0,nSus=0;
   Object.values(g).forEach(o=>{o.ms=monthStatus(o.c,y,o.list,asOf);if(Array.isArray(o.ms)){if(o.ms.some(x=>x.st==='bad')){o.flag='bad';nBad++}else if(o.ms.some(x=>x.st==='sus')){o.flag='sus';nSus++}}});
@@ -204,12 +209,15 @@ function vByClient(){
   const rows=Object.entries(g).filter(([k,o])=>(!q||norm(o.name).includes(q))&&(ui.coF!=='bad'||o.flag)).sort((a,b)=>(!a[1].c-!b[1].c)||a[1].name.localeCompare(b[1].name,'ko'));
   const html=rows.map(([k,o])=>{const tr=o.list.filter(x=>x.how==='이체'),cm=o.list.filter(x=>x.how==='CMS'),sum=a=>a.reduce((s,x)=>s+x.a,0),last=o.list.reduce((m,x)=>x.d>m?x.d:m,''),open=ui.coOpen[k];
     return `<details data-co="${esc(k)}" ${open?'open':''} style="border-bottom:1px solid #E3E8F0;background:${o.flag==='bad'?'#FFFAF9':'#fff'}"><summary style="padding:9px 14px;cursor:pointer;display:grid;grid-template-columns:minmax(210px,1.3fr) 190px 200px 110px 376px;gap:6px 16px;align-items:center;min-width:1130px;list-style:none"><span><span aria-hidden="true" style="display:inline-block;width:16px;color:#55627A">${open?'▾':'▸'}</span><b>${esc(o.name)}</b> ${o.c?(o.c.st==='진행'?'':chip('종료','mute')):chip('거래처 미연결','warn')}</span><span class="r">이체 <b>${tr.length}회</b> · ${won(sum(tr))}원</span><span class="r">CMS <b>${cm.reduce((s,x)=>s+x.n,0)}회</b> · ${won(sum(cm))}원</span><span class="note">최근 ${esc(last.slice(0,10))||'없음'}</span>${msStrip(o.ms)}</summary>
-${open?`<table style="margin:0 0 10px"><thead><tr><th>입금일</th><th>방법</th><th class="r">금액</th><th>구분</th><th>메모</th></tr></thead><tbody>${o.list.slice().sort((a,b)=>a.d.localeCompare(b.d)).map(x=>`<tr><td>${esc(x.how==='CMS'?x.d.slice(0,4)+'년 '+(+x.d.slice(5))+'월':x.d)}</td><td>${x.how==='CMS'?chip('CMS','mute'):chip('이체','ok')}</td><td class="r">${won(x.a)}</td><td>${esc(x.cat)}</td><td class="w" style="max-width:none">${esc(x.memo)}</td></tr>`).join('')}<tr><td><b>합계</b></td><td></td><td class="r"><b>${won(sum(o.list))}</b></td><td></td><td></td></tr></tbody></table>`:''}</details>`}).join('');
+${open?`<table style="margin:0 0 10px"><thead><tr><th>입금일</th><th>방법</th><th class="r">금액</th><th>구분</th><th>메모</th></tr></thead><tbody>${o.list.slice().sort((a,b)=>a.d.localeCompare(b.d)).map(x=>`<tr><td>${esc(x.how==='CMS'?x.d.slice(0,4)+'년 '+(+x.d.slice(5))+'월':x.d)}</td><td>${x.how==='CMS'?chip('CMS','mute'):x.man?chip('수기 입력','warn'):chip('이체','ok')}</td><td class="r">${won(x.a)}</td><td>${esc(x.cat)}</td><td class="w" style="max-width:none">${esc(x.memo)}${x.man?` <button class="sm" data-act="manDel" data-i="${x.i}">삭제</button>`:''}</td></tr>`).join('')}<tr><td><b>합계</b></td><td></td><td class="r"><b>${won(sum(o.list))}</b></td><td></td><td></td></tr></tbody></table>
+${o.c?`<div class="pad" style="border-top:1px solid #E3E8F0;background:#F7F9FC;display:flex;flex-direction:column;gap:12px">
+<div><b>수기 수납 입력</b> <span class="note">통장·CMS 파일에 없는 입금(현금, 다른 계좌 등)을 직접 넣습니다.</span><div class="row" style="margin-top:8px"><input type="date" id="md-${o.c.id}" value="${asOf}-01" aria-label="입금일"><input class="num" id="ma-${o.c.id}" inputmode="numeric" placeholder="금액" aria-label="금액"><input id="mm-${o.c.id}" placeholder="메모 (예: 현금 수령)" aria-label="메모" style="width:220px"><button data-act="manAdd" data-id="${o.c.id}">추가</button></div></div>
+${Array.isArray(o.ms)?`<div><b>월별 상태 수기 조정</b> <span class="note">자동 판단이 실제와 다를 때 달마다 직접 정합니다.</span><div class="row" style="margin-top:8px;gap:6px">${o.ms.map((x,i)=>{if(x.st==='none')return'';const kk=y+'-'+String(i+1).padStart(2,'0'),v=(S.mst[o.c.id]||{})[kk]||'';return `<label class="note" style="display:inline-flex;flex-direction:column;gap:2px">${i+1}월<select data-act="mst" data-id="${o.c.id}" data-k="${kk}" style="height:30px;font-size:12px"><option value=""${v===''?' selected':''}>자동</option><option value="ok"${v==='ok'?' selected':''}>정상 처리</option><option value="bad"${v==='bad'?' selected':''}>미납 처리</option></select></label>`}).join('')}</div></div>`:''}</div>`:''}`:''}</details>`}).join('');
   return `<div class="row sp"><div class="row"><input value="${esc(ui.coQ)}" placeholder="거래처명 검색" data-act="coQ" aria-label="거래처 검색" style="width:240px"><button class="sm ${ui.coF!=='bad'?'on':''}" data-act="coF" data-v="all">전체</button><button class="sm ${ui.coF==='bad'?'on':''}" data-act="coF" data-v="bad">미납·미납 의심만 (${nBad+nSus})</button><span class="note">${y}년 · ${rows.length}곳 · 미납 ${nBad}곳 · 미납 의심 ${nSus}곳</span></div><div class="row"><button class="sm" data-act="coAll" data-v="1">모두 펼치기</button><button class="sm" data-act="coAll" data-v="0">모두 접기</button></div></div>
 ${String(S.cmsYear)!==y?`<p class="note">${y}년은 효성CMS 수납 자료가 없어 이체로 내는 거래처만 월별 상태를 판단합니다. 또 현재 월 자문료를 기준으로 계산하므로 지난 연도는 참고용으로만 보세요.</p>`:''}
-<div class="row note" style="gap:16px;background:#fff;border:1px solid #DDE3EC;border-left:4px solid #1F3A6E;border-radius:4px;padding:8px 14px"><b style="color:#1F3A6E">월별 입금 상태</b>${['ok','sus','bad','wait'].map(k=>`<span style="display:inline-flex;align-items:center;gap:6px"><span style="display:inline-flex;width:22px;height:22px;align-items:center;justify-content:center;background:${MS[k][0]};color:${MS[k][1]};border:1px solid #9FB0C9;border-radius:3px;font-weight:700;font-size:${k==='ok'?9:12}px">${MS[k][2]}</span>${MS[k][3]}</span>`).join('')}<span>칸에 마우스를 올리면 청구액과 부족액이 보입니다</span></div>
+<div class="row note" style="gap:16px;background:#fff;border:1px solid #DDE3EC;border-left:4px solid #1F3A6E;border-radius:4px;padding:8px 14px"><b style="color:#1F3A6E">월별 입금 상태</b>${['ok','mok','sus','bad','wait'].map(k=>`<span style="display:inline-flex;align-items:center;gap:6px"><span style="display:inline-flex;width:22px;height:22px;align-items:center;justify-content:center;background:${MS[k][0]};color:${MS[k][1]};border:1px solid #9FB0C9;border-radius:3px;font-weight:700;font-size:${k==='ok'||k==='mok'?9:12}px">${MS[k][2]}</span>${MS[k][3]}</span>`).join('')}<span>칸에 마우스를 올리면 청구액과 부족액이 보입니다</span></div>
 <div class="box">${html||'<p class="pad note">해당하는 입금이 없습니다.</p>'}</div>
-<p class="note">월별 표시는 자문 시작 월(그 해 이전에 시작했으면 1월)부터 매달 청구액을 차례로 쌓고, 들어온 자문료(CMS 수납 + 이체)를 앞 달부터 채워서 판단합니다. 채워진 달은 정상 입금, 채워지지 않은 지난달은 미납 의심, 그보다 오래된 달은 미납, 이번 달은 입금 대기로 표시합니다. 연중에 자문료가 바뀐 거래처는 실제와 다를 수 있으니 미납 거래처 화면의 조정액으로 맞추세요. 거래처 이름을 누르면 입금 내역이 펼쳐집니다. 이체는 통장 입금 건별로, CMS는 효성CMS 파일의 월별 수납으로 보여줍니다. 연도는 오른쪽 위에서 고른 달의 연도를 따릅니다.</p>`;
+<p class="note">월별 표시는 자문 시작 월(그 해 이전에 시작했으면 1월)부터 매달 청구액을 차례로 쌓고, 들어온 자문료(CMS 수납 + 이체)를 앞 달부터 채워서 판단합니다. 채워진 달은 정상 입금, 채워지지 않은 지난달은 미납 의심, 그보다 오래된 달은 미납, 이번 달은 입금 대기로 표시합니다. CMS가 출금된 달은 수납액이 기준 금액과 달라도 정상으로 보며, 금액이 바뀐 거래처는 거래처 기준정보의 금액 변경 이력에 맞춰 계산합니다. 자동 판단이 실제와 다르면 거래처를 펼쳐 수기로 조정하세요. 거래처 이름을 누르면 입금 내역이 펼쳐집니다. 이체는 통장 입금 건별로, CMS는 효성CMS 파일의 월별 수납으로 보여줍니다. 연도는 오른쪽 위에서 고른 달의 연도를 따릅니다.</p>`;
 }
 function vDeposits(){
   const rows=S.tx.map((t,i)=>[t,i]).filter(x=>x[0].d.slice(0,7)===ym);
@@ -270,11 +278,11 @@ ${ed?`<div class="box pad"><div class="row sp"><h2>${esc(ed.name)} · 발행 설
 function unpaidRows(){
   const y=uym.slice(0,4),M=+uym.slice(5),dir={},cms={},lastD={};
   S.tx.forEach(t=>{if(t.d.slice(0,4)!==y||t.d.slice(0,7)>uym||txCat(t)!=='자문료')return;const c=txClient(t);if(!c)return;dir[c.id]=(dir[c.id]||0)+t.a;if(!lastD[c.id]||t.d>lastD[c.id])lastD[c.id]=t.d});
-  if(String(S.cmsYear)===y)S.cms.forEach(m=>{const c=matchName(m.n,'cms');if(!c)return;cms[c.id]=(cms[c.id]||0)+m.ms.slice(0,M).reduce((s,x)=>s+x[0],0)});
+  const cmsMon={};if(String(S.cmsYear)===y)S.cms.forEach(m=>{const c=matchName(m.n,'cms');if(!c)return;cms[c.id]=(cms[c.id]||0)+m.ms.slice(0,M).reduce((s,x)=>s+x[0],0);const o=cmsMon[c.id]=cmsMon[c.id]||{};m.ms.forEach((x,i)=>{if(x[0])o[i+1]=(o[i+1]||0)+x[0]})});
   return S.clients.filter(c=>c.st==='진행'&&c.fee>0).map(c=>{
     let s=1;if(c.first){if(c.first.slice(0,4)>y)return null;if(c.first.slice(0,4)===y)s=+c.first.slice(5)}
-    let exp=0;for(let m=s;m<=M;m++){const k=y+'-'+String(m).padStart(2,'0');const e=(S.inv[k]||{})[c.id]||{};let a=e.amt!=null?e.amt:(c.var&&e.q!=null&&e.q!==''?c.var.base+c.var.unit*e.q+c.var.extra:c.fee);exp+=Math.round(a*1.1)}
-    const got=(dir[c.id]||0)+(cms[c.id]||0),diff=got-exp+(c.adj||0),mf=Math.round(c.fee*1.1);
+    let exp=0;const ov=S.mst[c.id]||{},cm=cmsMon[c.id]||{};for(let m=s;m<=M;m++){const k=y+'-'+String(m).padStart(2,'0');if(ov[k]==='ok')continue;let a=expAmt(c,k);if(cm[m])a=Math.min(a,cm[m]);exp+=a}
+    const got=(dir[c.id]||0)+(cms[c.id]||0),diff=got-exp+(c.adj||0),mf=Math.round(feeAt(c,uym)*1.1);
     return{c,exp,dir:dir[c.id]||0,cms:cms[c.id]||0,diff,mf,last:lastD[c.id]||'',st:diff<0?'bad':diff>=mf*2?'over':'ok'};
   }).filter(Boolean);
 }
@@ -291,7 +299,7 @@ function vUnpaid(){
   (String(S.cmsYear)!==y?`<p class="note">${y}년 효성CMS 수납 자료가 없어 CMS 거래처는 모두 미납으로 보입니다. 해당 연도 CMS 파일을 올려 주세요.</p>`:'')+
   `<div class="row sp"><div class="row"><button class="sm ${ui.unF==='bad'?'on':''}" data-act="unF" data-v="bad">미납 의심</button><button class="sm ${ui.unF==='over'?'on':''}" data-act="unF" data-v="over">추가 입금 확인</button><button class="sm ${ui.unF==='all'?'on':''}" data-act="unF" data-v="all">전체</button></div><button data-act="xUnpaid">엑셀 내려받기</button></div>
 <div class="box"><table><thead><tr><th>거래처</th><th>납부 방식</th><th class="r">월 청구액</th><th class="r">청구 누계</th><th class="r">CMS 수납</th><th class="r">이체 입금</th><th class="r">조정액</th><th class="r">차액</th><th>상태</th><th>최근 이체일</th><th>메모</th></tr></thead><tbody>${body||'<tr><td colspan="11">해당하는 거래처가 없습니다.</td></tr>'}</tbody></table></div>
-<p class="note">청구 누계는 현재 월 자문료를 기준으로 계산하므로, 연중에 금액이 바뀐 거래처는 차액이 실제와 다를 수 있습니다. 확인한 뒤 조정액 칸에 차이만큼 넣으면(예: 100,000) 차액에 반영됩니다. 추가 입금 확인은 사건 수수료처럼 자문료가 아닌 입금이 자문료로 분류된 경우가 많으니, 입금내역에서 구분을 '사건·기타'로 바꾸면 빠집니다. 말일 약정 CMS는 월말이 지나야 수납되므로, 이번 달은 다음 달 초 CMS 파일을 올린 뒤에 보세요.</p>
+<p class="note">청구 누계는 거래처 기준정보의 금액 변경 이력을 반영하고, CMS가 출금된 달은 실제 수납액을 넘지 않게 계산합니다. 확인한 뒤 조정액 칸에 차이만큼 넣으면(예: 100,000) 차액에 반영됩니다. 추가 입금 확인은 사건 수수료처럼 자문료가 아닌 입금이 자문료로 분류된 경우가 많으니, 입금내역에서 구분을 '사건·기타'로 바꾸면 빠집니다. 말일 약정 CMS는 월말이 지나야 수납되므로, 이번 달은 다음 달 초 CMS 파일을 올린 뒤에 보세요.</p>
 <h2>미납 정리 메모가 있는 거래처</h2><div class="box"><table><thead><tr><th>거래처</th><th>상태</th><th>미납 정리</th></tr></thead><tbody>${arr}</tbody></table></div>`;
 }
 
@@ -346,7 +354,10 @@ ${f('입금자 별칭 (쉼표로 구분)','al',(e.al||[]).join(', '))}${f('CMS �
 <label>금액 방식<select data-k="vt"><option value=""${!e.var?' selected':''}>고정</option><option value="head"${e.var&&e.var.t==='head'?' selected':''}>변동: 신고 인원</option><option value="site"${e.var&&e.var.t==='site'?' selected':''}>변동: 현장 수</option></select></label>
 ${f('변동: 기본 금액','vb',e.var?e.var.base:'','inputmode="numeric"')}${f('변동: 단가','vu',e.var?e.var.unit:'','inputmode="numeric"')}${f('변동: 추가 금액','vx',e.var?e.var.extra:'','inputmode="numeric"')}
 ${f('미납 정리 메모','arr',e.arr)}${f('메모','note',e.note)}</div>
-<div class="row" style="margin-top:12px"><button class="p" data-act="edSave">저장</button></div></div>`:'';
+<div class="row" style="margin-top:12px"><button class="p" data-act="edSave">저장</button></div>
+<div style="margin-top:16px;border-top:1px solid #E3E8F0;padding-top:12px"><h2>금액 변경 이력</h2><p class="desc">"몇 월부터 얼마"를 넣어 두면 미납 판단과 발행 금액이 달마다 그때의 금액으로 계산됩니다. 앞으로의 인상도 미리 넣어 둘 수 있습니다.</p>
+${(e.hist||[]).length?`<table style="max-width:420px;margin-top:8px"><tbody>${e.hist.map(h=>`<tr><td>${esc(h.from)}부터</td><td class="r">${won(h.fee)}원</td><td><button class="sm" data-act="histDel" data-v="${esc(h.from)}">삭제</button></td></tr>`).join('')}</tbody></table>`:'<p class="note" style="margin-top:8px">이력이 없으면 현재 월 자문료를 모든 달에 적용합니다.</p>'}
+<div class="row" style="margin-top:8px"><input type="month" id="hM" aria-label="적용 시작 월"><input class="num" id="hF" inputmode="numeric" placeholder="월 자문료(공급가액)" aria-label="월 자문료" style="width:170px"><button data-act="histAdd">이력 추가</button></div></div></div>`:'';
   const body=list.map(c=>`<tr><td>${esc(c.name)}</td><td>${esc(c.biz)}</td><td>${c.st==='진행'?chip('진행','ok'):chip('종료','mute')}</td><td class="r">${c.fee?won(c.fee):''}</td><td>${esc(c.pay||'')}${c.cd?' ('+esc(c.cd)+')':''}</td><td>${esc(c.day||'')}</td><td>${c.var?chip('변동','warn'):''}</td><td>${esc(c.end||'')}</td><td class="w">${esc((c.note||'').slice(0,110))}</td><td><button class="sm" data-act="ed" data-id="${c.id}">수정</button></td></tr>`).join('');
   const act=S.clients.filter(c=>c.st==='진행');
   return `<div class="head"><div><h1>거래처 기준정보</h1><p class="desc">발행·미납·매출 화면이 모두 이 정보를 기준으로 계산합니다.</p></div><button class="p" data-act="newC">새 거래처 추가</button></div>`+
@@ -484,6 +495,12 @@ document.addEventListener('click',e=>{
   else if(a==='addMan'){const t=$('#mnT').value.trim(),f=toNum($('#mnA').value);if(!t||!f){toast('내용과 수수료를 입력하세요.');return}S.manual.push({mem:ui.mem,ym,fee:f,m:t});save()}
   else if(a==='copyMan'){const p=addMonth(ym,-1),src=S.manual.filter(x=>x.mem===ui.mem&&x.ym===p);if(!src.length){toast('지난달 수기 항목이 없습니다.');return}src.forEach(x=>S.manual.push({mem:x.mem,ym,fee:x.fee,m:x.m.replace(/\d\d년\s*\d+월분/,'').trim()}));save()}
   else if(a==='delMan'){S.manual.splice(+b.dataset.j,1);save()}
+  else if(a==='manAdd'){const id=b.dataset.id,c=IDX.byId[id],d=$('#md-'+id).value,amt=toNum($('#ma-'+id).value);if(!d||!amt){toast('입금일과 금액을 입력하세요.');return}
+    S.tx.push({d:d+' 00:00',k:'수기',n:c.name,a:amt,m:$('#mm-'+id).value.trim(),man:true,cat:'자문료',mem:'',ym:'',fee:0,sup:0});S.alias[norm(c.name)]=c.id;S.tx.sort((x,y)=>y.d.localeCompare(x.d));IDX.cache={};save()}
+  else if(a==='manDel'){const t=S.tx[+b.dataset.i];if(t&&t.man){S.tx.splice(+b.dataset.i,1);save()}}
+  else if(a==='histAdd'){const c=IDX.byId[ui.edit],m=$('#hM').value,f=toNum($('#hF').value);if(!m){toast('적용 시작 월을 고르세요.');return}
+    c.hist=(c.hist||[]).filter(e=>e.from!==m).concat({from:m,fee:f}).sort((x,y)=>x.from.localeCompare(y.from));c.fee=feeAt(c,new Date().toISOString().slice(0,7));save()}
+  else if(a==='histDel'){const c=IDX.byId[ui.edit];c.hist=(c.hist||[]).filter(e=>e.from!==v);if(c.hist.length)c.fee=feeAt(c,new Date().toISOString().slice(0,7));save()}
   else if(a==='payCopy'){const p=S.pay.months[addMonth(ym,-1)];S.pay.months[ym]={rows:p.rows.map(r=>({name:r.name,join:r.join,note:r.note,items:{...r.items,'상여':0},ua:null,memo:'',ret:r.ret,ra:r.ra!=null?r.ra:null}))};save()}
   else if(a==='payAdd'){S.pay.months[ym].rows.push({name:'',join:'',note:'',items:{},ua:null,memo:'',ret:true});save()}
   else if(a==='payDel'){S.pay.months[ym].rows.splice(+b.dataset.i,1);save()}
@@ -509,7 +526,7 @@ document.addEventListener('click',e=>{
     ['name','biz','ceo','st','pay','cd','day','first','end','mail','arr','note'].forEach(k=>c[k]=g(k));c.fee=toNum(g('fee'));
     c.al=g('al').split(',').map(s=>s.trim()).filter(Boolean);c.cal=g('cal').split(',').map(s=>s.trim()).filter(Boolean);
     const vt=g('vt');c.var=vt?{t:vt,base:toNum(g('vb')),unit:toNum(g('vu')),extra:toNum(g('vx')),label:vt==='head'?'신고 인원':'현장 수'}:null;
-    if(c.st==='종료')c.fee=0;ui.edit=null;save();buildIdx();toast('저장했습니다.')}
+    if(c.st==='종료')c.fee=0;if((c.hist||[]).length&&c.st!=='종료'){const now=new Date().toISOString().slice(0,7);if(feeAt(c,now)!==c.fee){c.hist=c.hist.filter(h=>h.from!==now).concat({from:now,fee:c.fee}).sort((x,y)=>x.from.localeCompare(y.from))}}ui.edit=null;save();buildIdx();toast('저장했습니다.')}
   else return;
   render();
 });
@@ -518,6 +535,7 @@ document.addEventListener('change',e=>{
   if(a==='ym'){if(el.value){if(el.dataset.u)uym=el.value;else ym=el.value}}
   else if(a==='upBank'){if(el.files[0])upBank(el.files[0]);return}
   else if(a==='upCms'){if(el.files[0])upCms(el.files[0]);return}
+  else if(a==='mst'){const o=S.mst[el.dataset.id]=S.mst[el.dataset.id]||{};if(el.value)o[el.dataset.k]=el.value;else delete o[el.dataset.k]}
   else if(a==='payImport'){if(el.files[0])payImport(el.files[0]);return}
   else if(a==='payF'){S.pay.months[ym].rows[+el.dataset.i][el.dataset.k]=el.value.trim()}
   else if(a==='payI'){S.pay.months[ym].rows[+el.dataset.i].items[el.dataset.k]=toNum(el.value)}
@@ -547,7 +565,7 @@ document.addEventListener('change',e=>{
   save();render();
 });
 $('#bk').addEventListener('click',()=>dl(`입금관리 백업_${new Date().toISOString().slice(0,10)}.json`,JSON.stringify(S)));
-$('#rs').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{const o=JSON.parse(await f.text());if(!o.clients||!o.tx)throw 0;S={clients:o.clients,tx:o.tx,cms:o.cms||[],cmsYear:o.cmsYear||null,manual:o.manual||[],alias:o.alias||{},inv:o.inv||{},closed:o.closed||{},invOpt:o.invOpt||{item:'자문수수료',rc:'02'},rates:o.rates||{},pay:o.pay||{months:{}}};save();buildIdx();render();toast('백업 파일을 불러왔습니다.')}catch(x){toast('백업 파일을 읽지 못했습니다.')}});
+$('#rs').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{const o=JSON.parse(await f.text());if(!o.clients||!o.tx)throw 0;S={clients:o.clients,tx:o.tx,cms:o.cms||[],cmsYear:o.cmsYear||null,manual:o.manual||[],alias:o.alias||{},inv:o.inv||{},closed:o.closed||{},invOpt:o.invOpt||{item:'자문수수료',rc:'02'},rates:o.rates||{},mst:o.mst||{},pay:o.pay||{months:{}}};save();buildIdx();render();toast('백업 파일을 불러왔습니다.')}catch(x){toast('백업 파일을 읽지 못했습니다.')}});
 $('#out').addEventListener('click',async()=>{clearTimeout(saveT);await flush();await SB.auth.signOut();location.reload()});
 document.addEventListener('toggle',e=>{const k=e.target.dataset&&e.target.dataset.co;if(!k)return;const was=!!ui.coOpen[k];if(e.target.open)ui.coOpen[k]=1;else delete ui.coOpen[k];if(was!==e.target.open)render()},true);
 window.addEventListener('hashchange',route);
@@ -561,7 +579,7 @@ async function enter(){
   let ok=false;try{ok=await loadDocs()}catch(e){$('#app').innerHTML='<p>자료를 불러오지 못했습니다. 페이지를 새로 고쳐 주세요.</p>';return}
   if(!ok){S=null;$('#navl').innerHTML='';$('#app').innerHTML=`<h1>기초 자료 넣기</h1><p class="desc">아직 저장된 자료가 없습니다. 전달받은 기초자료 파일(.json)을 한 번만 선택하면 됩니다.</p><div class="drop"><div><b>기초자료 파일 선택</b><div class="note">파일의 거래처·입금내역·CMS 자료가 저장소에 올라갑니다.</div></div><label class="btn p">파일 선택<input type="file" accept=".json" id="seed" class="hide"></label></div>`;
     $('#seed').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{const o=JSON.parse(await f.text());if(!o.clients||!o.tx)throw 0;
-      S={clients:o.clients,tx:o.tx,cms:o.cms||[],cmsYear:o.cmsYear||null,manual:o.manual||[],alias:o.alias||{},inv:o.inv||{},closed:o.closed||{},invOpt:o.invOpt||{item:'자문수수료',rc:'02'},rates:o.rates||{},pay:o.pay||{months:{}}};LAST={};start();await flush()}catch(x){toast('기초자료 파일을 읽지 못했습니다.')}});return}
+      S={clients:o.clients,tx:o.tx,cms:o.cms||[],cmsYear:o.cmsYear||null,manual:o.manual||[],alias:o.alias||{},inv:o.inv||{},closed:o.closed||{},invOpt:o.invOpt||{item:'자문수수료',rc:'02'},rates:o.rates||{},mst:o.mst||{},pay:o.pay||{months:{}}};LAST={};start();await flush()}catch(x){toast('기초자료 파일을 읽지 못했습니다.')}});return}
   start();setStat('불러옴')}
 function start(){const last=S.tx.reduce((m,t)=>t.d>m?t.d:m,'');if(last){ym=last.slice(0,7);uym=addMonth(ym,-1)}buildIdx();route();render()}
 $('#af').addEventListener('submit',async e=>{e.preventDefault();$('#amsg').textContent='로그인 중…';
