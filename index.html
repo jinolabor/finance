@@ -334,6 +334,7 @@ ${f('미납 정리 메모','arr',e.arr)}${f('메모','note',e.note)}</div>
 const feeSum=(mem,m)=>feeRows(mem,m).reduce((s,r)=>s+r.fee,0);
 const payU=(r,m)=>r.ua!=null?r.ua:feeSum(r.name,m);
 const payTot=(r,m)=>PAYCOLS.reduce((s,c)=>s+(c==='업무수당'?payU(r,m):(r.items[c]||0)),0);
+const payRet=(r,m)=>!r.ret?0:(r.ra!=null?r.ra:Math.ceil(payTot(r,m)/12));
 const shortName=n=>String(n||'').replace(/\(주\)|㈜|주식회사|\(유\)/g,'').trim();
 function feeLines(mem,m){return feeRows(mem,m).filter(r=>r.fee).map(r=>{let label;
   if(r.i!=null){const t=S.tx[r.i],c=txClient(t);label=shortName(c?c.name:t.n);const memo=String(t.m||'').replace(new RegExp('('+MEMBERS.join('|')+')\\D{0,6}\\d\\d년\\s*\\d+월분','g'),'').replace(/부가세 ?제외|정산완료/g,'').trim();if(memo&&memo.length<=20)label+='('+memo+')'}
@@ -349,14 +350,14 @@ function vPayroll(){
   let gt=0;const body=pm.rows.map((r,i)=>{const link=feeSum(r.name,ym),u=payU(r,ym),tot=payTot(r,ym);gt+=tot;
     return `<tr><td><input value="${esc(r.name)}" data-act="payF" data-i="${i}" data-k="name" aria-label="이름" style="width:80px"></td><td><input type="date" value="${esc(r.join||'')}" data-act="payF" data-i="${i}" data-k="join" aria-label="입사일" style="width:140px"></td><td><input value="${esc(r.note||'')}" data-act="payF" data-i="${i}" data-k="note" aria-label="특이사항" style="width:170px"></td>
 ${PAYCOLS.map(c=>c==='업무수당'?`<td><input class="num" inputmode="numeric" value="${r.ua!=null?won(r.ua):''}" placeholder="${won(link)}" data-act="payU" data-i="${i}" aria-label="업무수당" style="width:100px"><div class="note" style="font-size:11px;text-align:right">${r.ua!=null?(r.ua===link?'정산표와 같음':'정산표 '+won(link)):'정산표 연동'}</div></td>`:`<td><input class="num" inputmode="numeric" value="${r.items[c]?won(r.items[c]):''}" data-act="payI" data-i="${i}" data-k="${c}" aria-label="${c}" style="width:100px"></td>`).join('')}
-<td class="r"><b>${won(tot)}</b></td><td><input value="${esc(r.memo||'')}" data-act="payF" data-i="${i}" data-k="memo" aria-label="비고" style="width:170px"></td><td><label class="note"><input type="checkbox" ${r.ret?'checked':''} data-act="payRet" data-i="${i}" aria-label="퇴직연금 납입"> 납입</label></td><td><button class="sm" data-act="payDel" data-i="${i}">삭제</button></td></tr>`}).join('');
+<td class="r"><b>${won(tot)}</b></td><td><input value="${esc(r.memo||'')}" data-act="payF" data-i="${i}" data-k="memo" aria-label="비고" style="width:170px"></td><td><div class="row" style="flex-wrap:nowrap"><input type="checkbox" ${r.ret?'checked':''} data-act="payRet" data-i="${i}" aria-label="퇴직연금 납입 대상">${r.ret?`<input class="num" inputmode="numeric" value="${r.ra!=null?won(r.ra):''}" placeholder="${won(Math.ceil(tot/12))}" data-act="payRa" data-i="${i}" aria-label="퇴직연금 납입액" style="width:100px">`:'<span class="note">대상 아님</span>'}</div></td><td><button class="sm" data-act="payDel" data-i="${i}">삭제</button></td></tr>`}).join('');
   const sums=PAYCOLS.map(c=>pm.rows.reduce((s,r)=>s+(c==='업무수당'?payU(r,ym):(r.items[c]||0)),0));
   const diff=pm.rows.filter(r=>r.ua!=null&&r.ua!==feeSum(r.name,ym));
   return top+tiles([['급여 합계',won(gt)+'원',pm.rows.length+'명'],['업무수당 합계',won(sums[5])+'원','수수료 정산표 기준 '+won(pm.rows.reduce((s,r)=>s+feeSum(r.name,ym),0))+'원'],['정산표와 다른 업무수당',diff.length+'명',diff.map(r=>esc(r.name)).join(', ')||'모두 일치 또는 연동']])+
   `<div class="row sp"><div class="row"><button data-act="payAdd">구성원 추가</button><button data-act="payLink">업무수당 모두 정산표 연동</button></div><div class="row"><button data-act="payKakao">업무수당 내역 문구 보기</button><button class="p" data-act="xPay">세무법인 전달용 엑셀 내려받기</button></div></div>
 ${ui.kakao!=null?`<div class="box pad"><div class="row sp"><h2>업무수당 내역 (복사해서 카톡·메일에 붙여넣기)</h2><div class="row"><button class="sm p" data-act="payCopyTxt">복사</button><button class="sm" data-act="payKakaoX">닫기</button></div></div><textarea id="kk" readonly style="width:100%;height:220px;margin-top:10px;border:1px solid #B8C2D3;border-radius:6px;padding:10px;font:inherit">${esc(ui.kakao||'이 달에 지정된 업무수당 내역이 없습니다.')}</textarea></div>`:''}
-<div class="box"><table><thead><tr><th>이름</th><th>입사일</th><th>특이사항</th>${PAYCOLS.map(c=>`<th class="r">${c}</th>`).join('')}<th class="r">계</th><th>비고</th><th>퇴직연금</th><th></th></tr></thead><tbody>${body}<tr><td><b>합계</b></td><td></td><td></td>${sums.map(v=>`<td class="r"><b>${won(v)}</b></td>`).join('')}<td class="r"><b>${won(gt)}</b></td><td></td><td></td><td></td></tr></tbody></table></div>
-<p class="note">업무수당 칸을 비워 두면 수수료 정산표의 그 달 합계가 자동으로 들어갑니다. 직접 숫자를 넣으면 그 값이 우선하고, 정산표와 다르면 아래에 표시됩니다. 내려받는 엑셀은 지금 쓰시는 양식(제목, 항목 순서, 합계, 퇴직연금 계산)과 같은 구성의 한 달짜리 시트입니다.</p>`;
+<div class="box"><table><thead><tr><th>이름</th><th>입사일</th><th>특이사항</th>${PAYCOLS.map(c=>`<th class="r">${c}</th>`).join('')}<th class="r">계</th><th>비고</th><th>퇴직연금 납입액</th><th></th></tr></thead><tbody>${body}<tr><td><b>합계</b></td><td></td><td></td>${sums.map(v=>`<td class="r"><b>${won(v)}</b></td>`).join('')}<td class="r"><b>${won(gt)}</b></td><td></td><td class="r"><b>${won(pm.rows.reduce((s,r)=>s+payRet(r,ym),0))}</b></td><td></td></tr></tbody></table></div>
+<p class="note">업무수당 칸을 비워 두면 수수료 정산표의 그 달 합계가 자동으로 들어갑니다. 직접 숫자를 넣으면 그 값이 우선하고, 정산표와 다르면 위쪽에 표시됩니다. 퇴직연금 납입액은 비워 두면 계 ÷ 12(올림)로 계산되고, 휴직처럼 급여가 없는 달에도 납입해야 하면 금액을 직접 넣으세요. 내려받는 엑셀은 지금 쓰시는 양식(제목, 항목 순서, 합계, 퇴직연금 계산)과 같은 구성의 한 달짜리 시트입니다.</p>`;
 }
 async function payImport(file){
   const wb=XLSX.read(await file.arrayBuffer(),{type:'array'}),want=ym.slice(2,4)+'년'+(+ym.slice(5))+'월';
@@ -366,7 +367,7 @@ async function payImport(file){
   const h=rows[hi].map(c=>String(c).replace(/\s+/g,' ').trim()),ix=n=>h.indexOf(n),out=[];
   const fd=v=>{if(typeof v==='number'&&v>20000){const t=new Date(Math.round((v-25569)*86400000));return t.getUTCFullYear()+'-'+String(t.getUTCMonth()+1).padStart(2,'0')+'-'+String(t.getUTCDate()).padStart(2,'0')}const m=String(v||'').match(/(\d{4})[-./](\d{1,2})[-./](\d{1,2})/);return m?m[1]+'-'+m[2].padStart(2,'0')+'-'+m[3].padStart(2,'0'):''};
   for(const r of rows.slice(hi+1)){const n=String(r[ix('이름')]||'').trim();if(!n||n==='합계')break;const items={};PAYCOLS.forEach(c=>{if(c!=='업무수당'&&ix(c)>=0)items[c]=toNum(r[ix(c)])});
-    out.push({name:n,join:fd(r[ix('입사일')]),note:String(r[ix('특이사항')]||''),items,ua:ix('업무수당')>=0&&r[ix('업무수당')]!==''?toNum(r[ix('업무수당')]):0,memo:ix('비고')>=0?String(r[ix('비고')]||''):'',ret:ix('납입액')>=0?r[ix('납입액')]!=='':true})}
+    out.push({name:n,join:fd(r[ix('입사일')]),note:String(r[ix('특이사항')]||''),items,ua:ix('업무수당')>=0&&r[ix('업무수당')]!==''?toNum(r[ix('업무수당')]):0,memo:ix('비고')>=0?String(r[ix('비고')]||''):'',ret:ix('납입액')>=0?(r[ix('납입액')]!==''||toNum(r[ix('납입액')+1])>0):true,ra:ix('납입액')>=0&&toNum(r[ix('납입액')+1])>0?toNum(r[ix('납입액')+1]):null})}
   if(!out.length){toast('구성원 행을 찾지 못했습니다.');return}
   S.pay.months[ym]={rows:out};save();render();toast(`"${sn.trim()}" 시트에서 ${out.length}명을 불러왔습니다.`+(sn.replace(/\s/g,'')===want?'':' 이 달 시트가 없어 마지막 시트를 가져왔으니 금액을 확인하세요.'));
 }
@@ -383,12 +384,12 @@ async function payExport(){
     PAYCOLS.forEach((c,j)=>{const v=c==='업무수당'?payU(r,ym):(r.items[c]||0);set(L(4+j),v?v:null,nf)});
     const tot=payTot(r,ym);set('N',{formula:`SUM(E${R}:M${R})`,result:tot},nf);set('O',r.memo||'');
     ws.getCell('S'+R).value={formula:`N${R}*1/12`,result:tot/12};ws.getCell('S'+R).numFmt=nf;
-    if(r.ret){ws.getCell('T'+R).value={formula:`ROUNDUP(S${R},0)`,result:Math.ceil(tot/12)};ws.getCell('T'+R).numFmt=nf}});
+    if(r.ret){ws.getCell('T'+R).value=r.ra!=null?r.ra:{formula:`ROUNDUP(S${R},0)`,result:Math.ceil(tot/12)};ws.getCell('T'+R).numFmt=nf}});
   const st=(col,v,fmt)=>{const c=ws.getCell(col+sr);c.value=v;c.font=font;c.border=bd;if(fmt)c.numFmt=fmt;else c.alignment={horizontal:'center'}};
   st('B','합계');st('C','');st('D','');let g=0;
   PAYCOLS.forEach((c,j)=>{const v=pm.rows.reduce((s,r)=>s+(c==='업무수당'?payU(r,ym):(r.items[c]||0)),0);g+=v;st(L(4+j),{formula:`SUM(${L(4+j)}4:${L(4+j)}${last})`,result:v},nf)});
   st('N',{formula:`SUM(E${sr}:M${sr})`,result:g},nf);st('O','');
-  ws.getCell('S'+sr).value={formula:`N${sr}*1/12`,result:g/12};ws.getCell('S'+sr).numFmt=nf;ws.getCell('T'+sr).value={formula:`SUM(T4:T${last})`,result:pm.rows.reduce((s,r)=>s+(r.ret?Math.ceil(payTot(r,ym)/12):0),0)};ws.getCell('T'+sr).numFmt=nf;
+  ws.getCell('S'+sr).value={formula:`N${sr}*1/12`,result:g/12};ws.getCell('S'+sr).numFmt=nf;ws.getCell('T'+sr).value={formula:`SUM(T4:T${last})`,result:pm.rows.reduce((s,r)=>s+payRet(r,ym),0)};ws.getCell('T'+sr).numFmt=nf;
   dl(`급여 기초사항_${y}년 ${mo}월.xlsx`,await wb.xlsx.writeBuffer());
 }
 function vUsers(){
@@ -457,7 +458,7 @@ document.addEventListener('click',e=>{
   else if(a==='addMan'){const t=$('#mnT').value.trim(),f=toNum($('#mnA').value);if(!t||!f){toast('내용과 수수료를 입력하세요.');return}S.manual.push({mem:ui.mem,ym,fee:f,m:t});save()}
   else if(a==='copyMan'){const p=addMonth(ym,-1),src=S.manual.filter(x=>x.mem===ui.mem&&x.ym===p);if(!src.length){toast('지난달 수기 항목이 없습니다.');return}src.forEach(x=>S.manual.push({mem:x.mem,ym,fee:x.fee,m:x.m.replace(/\d\d년\s*\d+월분/,'').trim()}));save()}
   else if(a==='delMan'){S.manual.splice(+b.dataset.j,1);save()}
-  else if(a==='payCopy'){const p=S.pay.months[addMonth(ym,-1)];S.pay.months[ym]={rows:p.rows.map(r=>({name:r.name,join:r.join,note:r.note,items:{...r.items,'상여':0},ua:null,memo:'',ret:r.ret}))};save()}
+  else if(a==='payCopy'){const p=S.pay.months[addMonth(ym,-1)];S.pay.months[ym]={rows:p.rows.map(r=>({name:r.name,join:r.join,note:r.note,items:{...r.items,'상여':0},ua:null,memo:'',ret:r.ret,ra:r.ra!=null?r.ra:null}))};save()}
   else if(a==='payAdd'){S.pay.months[ym].rows.push({name:'',join:'',note:'',items:{},ua:null,memo:'',ret:true});save()}
   else if(a==='payDel'){S.pay.months[ym].rows.splice(+b.dataset.i,1);save()}
   else if(a==='payLink'){S.pay.months[ym].rows.forEach(r=>r.ua=null);save()}
@@ -495,6 +496,7 @@ document.addEventListener('change',e=>{
   else if(a==='payF'){S.pay.months[ym].rows[+el.dataset.i][el.dataset.k]=el.value.trim()}
   else if(a==='payI'){S.pay.months[ym].rows[+el.dataset.i].items[el.dataset.k]=toNum(el.value)}
   else if(a==='payU'){S.pay.months[ym].rows[+el.dataset.i].ua=el.value.trim()===''?null:toNum(el.value)}
+  else if(a==='payRa'){S.pay.months[ym].rows[+el.dataset.i].ra=el.value.trim()===''?null:toNum(el.value)}
   else if(a==='payRet'){S.pay.months[ym].rows[+el.dataset.i].ret=el.checked}
   else if(a==='clQ'){ui.clQ=el.value}
   else if(a==='coQ'){ui.coQ=el.value;render();return}
