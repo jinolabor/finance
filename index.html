@@ -366,12 +366,19 @@ ${f('미납 정리 메모','arr',e.arr)}${f('메모','note',e.note)}</div>
 <div style="margin-top:16px;border-top:1px solid #E3E8F0;padding-top:12px"><h2>금액 변경 이력</h2><p class="desc">"몇 월부터 얼마"를 넣어 두면 미납 판단과 발행 금액이 달마다 그때의 금액으로 계산됩니다. 앞으로의 인상도 미리 넣어 둘 수 있습니다.</p>
 ${(e.hist||[]).length?`<table style="max-width:420px;margin-top:8px"><tbody>${e.hist.map(h=>`<tr><td>${esc(h.from)}부터</td><td class="r">${won(h.fee)}원</td><td><button class="sm" data-act="histDel" data-v="${esc(h.from)}">삭제</button></td></tr>`).join('')}</tbody></table>`:'<p class="note" style="margin-top:8px">이력이 없으면 현재 월 자문료를 모든 달에 적용합니다.</p>'}
 <div class="row" style="margin-top:8px"><input type="month" id="hM" aria-label="적용 시작 월"><input class="num" id="hF" inputmode="numeric" placeholder="월 자문료(공급가액)" aria-label="월 자문료" style="width:170px"><button data-act="histAdd">이력 추가</button></div></div></div>`:'';
-  const body=list.map(c=>`<tr><td>${esc(c.name)}</td><td>${esc(c.biz)}</td><td>${c.st==='진행'?chip('진행','ok'):chip('종료','mute')}</td><td class="r">${c.fee?won(c.fee):''}</td><td>${esc(c.pay||'')}${c.cd?' ('+esc(c.cd)+')':''}</td><td>${esc(c.day||'')}</td><td>${c.var?chip('변동','warn'):''}</td><td>${esc(c.end||'')}</td><td class="w">${esc((c.note||'').slice(0,110))}</td><td><button class="sm" data-act="ed" data-id="${c.id}">수정</button></td></tr>`).join('');
+  const ci=(c,k,w,extra)=>`<input value="${esc(c[k]==null?'':c[k])}" data-act="cF" data-id="${c.id}" data-k="${k}" aria-label="${k}" style="width:${w}px" ${extra||''}>`;
+  const body=list.map(c=>`<tr><td>${ci(c,'name',210)}</td><td>${ci(c,'biz',112,'inputmode="numeric"')}</td>
+<td><select data-act="cF" data-id="${c.id}" data-k="st" aria-label="상태"><option${c.st==='진행'?' selected':''}>진행</option><option${c.st==='종료'?' selected':''}>종료</option></select></td>
+<td><input class="num" inputmode="numeric" value="${c.fee?won(c.fee):''}" data-act="cF" data-id="${c.id}" data-k="fee" aria-label="월 자문료" style="width:100px"></td>
+<td><div class="row" style="flex-wrap:nowrap;gap:4px"><select data-act="cF" data-id="${c.id}" data-k="pay" aria-label="납부 방식"><option${c.pay==='CMS'?' selected':''}>CMS</option><option${c.pay==='이체'?' selected':''}>이체</option><option value=""${!c.pay?' selected':''}>—</option></select>${c.pay==='CMS'?ci(c,'cd',60,'placeholder="약정일"'):''}</div></td>
+<td>${ci(c,'day',64,'placeholder="25일"')}</td><td>${c.var?chip('변동','warn'):(c.hist||[]).length?chip('이력 '+c.hist.length,'mute'):''}</td><td>${ci(c,'end',92,'placeholder="—" title="종료월 (예: 2026-12)"')}</td>
+<td><input value="${esc(c.note||'')}" title="${esc(c.note||'')}" data-act="cF" data-id="${c.id}" data-k="note" aria-label="메모" style="width:340px"></td><td><button class="sm" data-act="ed" data-id="${c.id}">상세</button></td></tr>`).join('');
   const act=S.clients.filter(c=>c.st==='진행');
   return `<div class="head"><div><h1>거래처 기준정보</h1><p class="desc">발행·미납·매출 화면이 모두 이 정보를 기준으로 계산합니다.</p></div><button class="p" data-act="newC">새 거래처 추가</button></div>`+
   tiles([['진행',act.length+'곳',''],['종료',(S.clients.length-act.length)+'곳',''],['월 자문료 합계',won(act.reduce((s,c)=>s+c.fee,0))+'원','공급가액 · 변동 거래처는 최근 금액']])+form+
   `<div class="row"><input id="clQ" value="${esc(ui.clQ)}" placeholder="거래처명·사업자번호 검색" data-act="clQ" aria-label="검색" style="width:260px">${[['진행','진행'],['종료','종료'],['all','전체']].map(x=>`<button class="sm ${ui.clSt===x[0]?'on':''}" data-act="clSt" data-v="${x[0]}">${x[1]}</button>`).join('')}<span class="note">${list.length}곳</span></div>
-<div class="box"><table><thead><tr><th>거래처</th><th>사업자번호</th><th>상태</th><th class="r">월 자문료</th><th>납부</th><th>발행일</th><th>금액</th><th>종료월</th><th>메모</th><th></th></tr></thead><tbody>${body}</tbody></table></div>`;
+<div class="box"><table><thead><tr><th>거래처</th><th>사업자번호</th><th>상태</th><th class="r">월 자문료</th><th>납부</th><th>발행일</th><th>금액</th><th>종료월</th><th>메모</th><th></th></tr></thead><tbody>${body}</tbody></table></div>
+<p class="note">표에서 바로 고치면 자동 저장됩니다. 상태를 종료로 바꾸면 월 자문료가 0원이 되고 종료월이 비어 있으면 이번 달이 들어갑니다. 월 자문료를 고치면 이번 달부터 적용되는 금액 변경 이력이 남습니다. 입금자 별칭, CMS 회원명, 변동 계산식, 금액 변경 이력은 "상세"에서 고칩니다.</p>`;
 }
 
 
@@ -611,8 +618,8 @@ document.addEventListener('click',e=>{
   else if(a==='edClose')ui.edit=null;
   else if(a==='newC'){const c={id:'n'+Date.now(),name:'새 거래처',biz:'',ceo:'',kind:'',st:'진행',fee:0,pay:'이체',cd:'',day:'25일',first:ym,last:'',end:'',prev:'',arr:'',al:[],cal:[],mail:'',note:'',var:null};S.clients.unshift(c);ui.edit=c.id;ui.clSt='all';save();buildIdx()}
   else if(a==='edSave'){const c=IDX.byId[ui.edit],g=k=>document.querySelector(`#ef [data-k="${k}"]`).value.trim();
-    ['name','biz','ceo','st','pay','cd','day','first','end','mail','arr','note'].forEach(k=>c[k]=g(k));c.fee=toNum(g('fee'));
-    c.al=g('al').split(',').map(s=>s.trim()).filter(Boolean);c.cal=g('cal').split(',').map(s=>s.trim()).filter(Boolean);
+    const oldName=c.name;['name','biz','ceo','st','pay','cd','day','first','end','mail','arr','note'].forEach(k=>c[k]=g(k));c.fee=toNum(g('fee'));
+    c.al=g('al').split(',').map(s=>s.trim()).filter(Boolean);if(c.name!==oldName&&oldName&&!c.al.includes(oldName))c.al.push(oldName);c.cal=g('cal').split(',').map(s=>s.trim()).filter(Boolean);
     const vt=g('vt');c.var=vt?{t:vt,base:toNum(g('vb')),unit:toNum(g('vu')),extra:toNum(g('vx')),label:vt==='head'?'신고 인원':'현장 수'}:null;
     if(c.st==='종료')c.fee=0;if((c.hist||[]).length&&c.st!=='종료'){const now=new Date().toISOString().slice(0,7);if(feeAt(c,now)!==c.fee){c.hist=c.hist.filter(h=>h.from!==now).concat({from:now,fee:c.fee}).sort((x,y)=>x.from.localeCompare(y.from))}}ui.edit=null;save();buildIdx();toast('저장했습니다.')}
   else return;
@@ -634,6 +641,13 @@ document.addEventListener('change',e=>{
   else if(a==='payU'){S.pay.months[ym].rows[+el.dataset.i].ua=el.value.trim()===''?null:toNum(el.value)}
   else if(a==='payRa'){S.pay.months[ym].rows[+el.dataset.i].ra=el.value.trim()===''?null:toNum(el.value)}
   else if(a==='payRet'){S.pay.months[ym].rows[+el.dataset.i].ret=el.checked}
+  else if(a==='cF'){const c=IDX.byId[el.dataset.id],k=el.dataset.k,now=new Date().toISOString().slice(0,7);let rr=false;
+    if(k==='fee'){c.fee=toNum(el.value);if((c.hist||[]).length)c.hist=c.hist.filter(h=>h.from!==now).concat({from:now,fee:c.fee}).sort((x,y)=>x.from.localeCompare(y.from));el.value=c.fee?won(c.fee):''}
+    else if(k==='st'){c.st=el.value;if(c.st==='종료'){c.fee=0;if(!c.end)c.end=now}rr=true}
+    else if(k==='pay'){c.pay=el.value;rr=true}
+    else if(k==='name'){const v=el.value.trim();if(!v){el.value=c.name;return}if(v!==c.name){if(S.clients.some(x=>x!==c&&x.name===v)){toast('같은 이름의 거래처가 이미 있습니다.');el.value=c.name;return}c.al=c.al||[];if(!c.al.includes(c.name))c.al.push(c.name);c.name=v;buildIdx()}}
+    else c[k]=el.value.trim();
+    save();if(rr)render();return}
   else if(a==='clQ'){ui.clQ=el.value}
   else if(a==='coQ'){ui.coQ=el.value;render();return}
   else if(a==='mrate'){if(el.value.trim()==='')delete S.rates[el.dataset.v];else S.rates[el.dataset.v]=toNum(el.value)}
