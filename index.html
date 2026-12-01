@@ -8,6 +8,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <meta name="robots" content="noindex,nofollow">
 <style>
 *{box-sizing:border-box}
@@ -62,6 +63,10 @@ input[type=checkbox]{height:18px;width:18px}
 #auth form{background:#fff;border:1px solid #DDE3EC;border-radius:10px;padding:28px;width:100%;max-width:380px;display:flex;flex-direction:column;gap:12px}
 #auth input{height:44px;width:100%}
 #auth button{height:44px;justify-content:center}
+#print{display:none}
+@media print{body.pr .wrap,body.pr #auth,body.pr #msg{display:none !important}body.pr #print{display:block}body.pr{background:#fff}.slip{page-break-after:always;margin:0 auto}.slip:last-child{page-break-after:auto}@page{size:A4;margin:14mm}}
+.slip{width:700px;background:#fff;color:#1B2433;padding:28px 30px;font-family:'Noto Sans KR',system-ui,sans-serif}
+.slip table{border-collapse:collapse;width:100%}.slip td,.slip th{border:1px solid #B9C3D4;padding:7px 12px;font-size:13px;white-space:nowrap;position:static}.slip th{background:#EDF1F7;color:#1F3A6E;font-weight:700;text-align:center;border-bottom:1px solid #B9C3D4}
 #stat{color:#C9D6EE;font-size:12px;text-align:center;min-height:16px}
 </style>
 </head>
@@ -82,6 +87,7 @@ input[type=checkbox]{height:18px;width:18px}
 <main id="app"><p>자료를 불러오는 중입니다…</p></main>
 </div>
 <datalist id="cl"></datalist>
+<div id="print"></div>
 <div id="msg" role="status"></div>
 <script>
 'use strict';
@@ -92,8 +98,8 @@ const MEMBERS=['안수지','유재경','이다애','정연이','천유림','김�
 const PAYCOLS=['기본급','식대','시간외 수당','자문수당','산전후휴가급여','업무수당','차량유지비','상여','직급수당'];
 const CATS=['자문료','CMS','사건·기타','기타 수입','매출 아님','미분류'];
 const HT=[["엑셀 대량 업로드 양식(전자세금계산서-일반(영세율)), 101건 ~ 1000건", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", ""], ["○ 필수항목(주황색)은 반드시 입력하셔야 합니다.\n     > 아래 '항목설명' 및 '올바른 예시' 시트를 참고하여 작성하시기 바랍니다.", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", ""], ["○ 임의로 양식을 변경[행 또는 열 추가 삭제 등]하는 경우 발급시 오류가 발생할 수 있으므로, 정해진 양식으로 작성하시기 바랍니다\n     > 실제 업로드할 DATA는 7행부터 입력하여야 하며, 최대 1000건까지 입력이 가능합니다.(1000건 초과 자료는 다른 파일에 작성 필요)", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", ""], ["     > 거래한 재화 또는 용역에 맞는 전자세금계산서 종류코드(세율종류)를 정확히 입력하셔야 합니다.(영세율에 관한 문의는 관할세무서 부가가치세 담당자에게 문의)\n     > 품목은 1건 이상 입력해야 합니다.\n     > 공급받는자 등록번호는 사업자등록번호, 주민등록번호를 입력할 수 있습니다. \n        외국인의 경우 공급받는자 등록번호(C열)에 '9999999999999'를 입력하시고, 비고란(N열)에  외국인등록번호 또는 여권번호를 입력하시기 바랍니다.\n     > 마지막 열(오른쪽 끝)의 '영수(01), 청구(02)'는 필수 항목이니 누락하지 마시기 바랍니다.(영수 : 대가를 받은 경우, 청구 : 대가를 아직 못 받은 경우)", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", ""], ["○ 처음 사용자께서는 '올바른 예시' 시트에 있는 내용을 복사ᆞ붙여넣기 하신 후 내용을 수정하시면 오류 없이 쉽게 발급하실 수 있습니다.\n     > 오류발생시 '잘못된 예시' 시트에 있는 내용들을 참고하시면 대표적인 오류 원인을 확인할 수 있습니다. \n○ 발급가능한 파일 확장자는 XLS, XLSX 입니다.\n○ 일괄발급에 도움을 받고자 하시면 국세상담센터(국번없이 126번→ 1번 → 2번)로 문의주시기 바랍니다.", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", ""], ["전자세금계산서 종류\n(01:일반, 02:영세율)", "작성일자\n(8자리,\nYYYYMMDD 형식)", "공급받는자 등록번호\n(\"-\" 없이 입력)", "공급받는자 \n종사업장번호", "공급받는자 상호", "공급받는자 성명", "공급받는자 사업장주소", "공급받는자 업태", "공급받는자 종목", "공급받는자 이메일1", "공급받는자 이메일2", "공급가액\n합계", "세액\n합계", "비고", "일자1\n(2자리, 작성년월 제외)", "품목1", "규격1", "수량1", "단가1", "공급가액1", "세액1", "품목비고1", "일자2\n(2자리, 작성년월 제외)", "품목2", "규격2", "수량2", "단가2", "공급가액2", "세액2", "품목비고2", "일자3\n(2자리, 작성년월 제외)", "품목3", "규격3", "수량3", "단가3", "공급가액3", "세액3", "품목비고3", "일자4\n(2자리, 작성년월 제외)", "품목4", "규격4", "수량4", "단가4", "공급가액4", "세액4", "품목비고4", "현금", "수표", "어음", "외상미수금", "영수(01),\n청구(02)"]];
-const VIEWS=[['deposits','입금내역'],['invoice','발행 관리'],['unpaid','미납 거래처'],['fees','수수료 정산'],['payroll','급여 기초사항'],['sales','매출 집계'],['clients','거래처 기준정보']];
-let S=null, view='deposits', ym='2026-11', uym='2026-10', ui={unMode:'now',kakao:null,depV:'list',coQ:'',coOpen:{},depF:'all',invDay:'all',unF:'bad',mem:'이다애',clQ:'',clSt:'진행',edit:null};
+const VIEWS=[['deposits','입금내역'],['invoice','발행 관리'],['unpaid','미납 거래처'],['fees','수수료 정산'],['payroll','급여 기초사항'],['wage','급여 지급'],['sales','매출 집계'],['clients','거래처 기준정보']];
+let S=null, view='deposits', ym='2026-11', uym='2026-10', ui={wTab:'check',wSel:'',unMode:'now',kakao:null,depV:'list',coQ:'',coOpen:{},depF:'all',invDay:'all',unF:'bad',mem:'이다애',clQ:'',clSt:'진행',edit:null};
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const won=n=>(n==null||isNaN(n))?'—':Math.round(n).toLocaleString('ko-KR');
@@ -105,7 +111,7 @@ function setStat(t){$('#stat').textContent=t}
 function save(){setStat('저장 대기 중…');clearTimeout(saveT);saveT=setTimeout(flush,1200)}
 async function flush(){
   if(saving){save();return}saving=true;setStat('저장 중…');
-  try{for(const k of DOCS){const d=docData(k),js=JSON.stringify(d);if(js===LAST[k])continue;if(k==='pay'&&VER[k]==null&&!Object.keys(d.months||{}).length)continue;
+  try{for(const k of DOCS){const d=docData(k),js=JSON.stringify(d);if(js===LAST[k])continue;if(k==='pay'&&VER[k]==null&&!Object.keys(d.months||{}).length&&!Object.keys(d.ledger||{}).length&&!(d.hr||[]).length)continue;
       const r=VER[k]==null?await SB.from('dep_docs').insert({key:k,data:d}).select('version'):await SB.from('dep_docs').update({data:d}).eq('key',k).eq('version',VER[k]).select('version');
       if(r.error)throw r.error;
       if(!r.data.length){toast('다른 사람이 같은 자료를 먼저 수정했습니다. 최신 자료를 다시 불러왔으니, 방금 한 수정은 다시 입력해 주세요.');await loadDocs();buildIdx();render();setStat('최신 자료로 바꿈');saving=false;return}
@@ -125,7 +131,7 @@ function addMonth(s,d){let[y,m]=s.split('-').map(Number);m+=d;while(m<1){m+=12;y
 /* ---------- 거래처 연결 ---------- */
 let IDX=null;
 function buildIdx(){
-  S.rates=S.rates||{};S.mst=S.mst||{};S.pay=S.pay||{months:{}};S.pay.months=S.pay.months||{};
+  S.rates=S.rates||{};S.mst=S.mst||{};S.pay=S.pay||{months:{}};S.pay.months=S.pay.months||{};S.pay.ledger=S.pay.ledger||{};S.pay.hr=S.pay.hr||[];
   const name={},al={},cal={},byId={};
   S.clients.forEach(c=>{byId[c.id]=c;(name[norm(c.name)]=name[norm(c.name)]||[]).push(c);(c.al||[]).forEach(a=>al[norm(a)]=c);(c.cal||[]).forEach(a=>cal[norm(a)]=c)});
   IDX={name,al,cal,byId,cache:{}};
@@ -431,6 +437,77 @@ async function payExport(){
   ws.getCell('S'+sr).value={formula:`N${sr}*1/12`,result:g/12};ws.getCell('S'+sr).numFmt=nf;ws.getCell('T'+sr).value={formula:`SUM(T4:T${last})`,result:pm.rows.reduce((s,r)=>s+payRet(r,ym),0)};ws.getCell('T'+sr).numFmt=nf;
   dl(`급여 기초사항_${y}년 ${mo}월.xlsx`,await wb.xlsx.writeBuffer());
 }
+
+/* ---------- 급여 지급 (세무법인 급여대장 → 송금·명세서) ---------- */
+const cl=x=>String(x==null?'':x).replace(/\s+/g,'');
+const fdate=v=>{if(typeof v==='number'&&v>20000){const t=new Date(Math.round((v-25569)*86400000));return t.getUTCFullYear()+'-'+String(t.getUTCMonth()+1).padStart(2,'0')+'-'+String(t.getUTCDate()).padStart(2,'0')}const m=String(v||'').match(/(\d{4})[-./](\d{1,2})[-./](\d{1,2})/);return m?m[1]+'-'+m[2].padStart(2,'0')+'-'+m[3].padStart(2,'0'):''};
+const dotDate=d=>d?d.replace(/-/g,'. ')+'.':'';
+function copyText(t,msg){(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast(msg||'복사했습니다.')).catch(()=>{const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();try{document.execCommand('copy');toast(msg||'복사했습니다.')}catch(e){toast('복사하지 못했습니다.')}a.remove()})}
+const hrOf=n=>S.pay.hr.find(h=>h.name===n)||{};
+async function wageUpload(file){
+  const wb=XLSX.read(await file.arrayBuffer(),{type:'array'}),rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:true,defval:''});
+  const flat=rows.map(r=>r.map(cl).join('|')).join('\n'),tm=flat.match(/(\d{4})년(\d{1,2})월분/),m=tm?tm[1]+'-'+tm[2].padStart(2,'0'):ym;
+  const hi=rows.findIndex(r=>r.some(c=>cl(c)==='사원번호'));
+  if(hi<0){const pd=flat.match(/지급일:\|?[^|\n]*?(\d{4})[.\-](\d{1,2})[.\-](\d{1,2})/);
+    if(pd&&S.pay.ledger[m]){S.pay.ledger[m].payDate=pd[1]+'-'+pd[2].padStart(2,'0')+'-'+pd[3].padStart(2,'0');ym=m;save();render();toast('급여명세서 파일에서 지급일('+S.pay.ledger[m].payDate+')을 가져왔습니다.');return}
+    toast(pd?'먼저 급여대장 파일을 올린 뒤에 이 파일을 올리면 지급일을 가져옵니다.':'급여대장 형식을 알아보지 못했습니다. "사원번호"가 있는 급여대장 파일을 올려 주세요.');return}
+  const h1=rows[hi],h2=rows[hi+1]||[],h3=rows[hi+2]||[],lab=x=>String(x).replace(/\s+/g,' ').trim().replace(/ /g,'');
+  let ds=(rows[hi-1]||[]).findIndex(c=>/공제/.test(cl(c)));if(ds<0)ds=h1.findIndex(c=>cl(c)==='국민연금');
+  const cPay=h3.findIndex(c=>cl(c)==='지급합계'),cDed=h2.findIndex(c=>cl(c)==='공제합계'),cNet=h3.findIndex(c=>cl(c)==='차인지급액');
+  if(ds<0||cPay<0||cNet<0){toast('급여대장의 항목 줄을 알아보지 못했습니다.');return}
+  const out=[];let tot=null;
+  for(let i=hi+3;i+2<rows.length+2;i+=3){const a=rows[i]||[],b=rows[i+1]||[],c=rows[i+2]||[];
+    if(cl(a[0])==='합계'){tot={pay:toNum(c[cPay]),ded:toNum(b[cDed]),net:toNum(c[cNet])};break}
+    if(!cl(a[1]))continue;const pay=[],ded=[];
+    for(let j=2;j<ds;j++)if(cl(h1[j])&&toNum(a[j]))pay.push([lab(h1[j]),toNum(a[j])]);
+    for(let j=ds;j<h1.length;j++)if(cl(h1[j])&&toNum(a[j]))ded.push([lab(h1[j]),toNum(a[j])]);
+    for(let j=ds;j<h2.length;j++)if(cl(h2[j])&&j!==cDed&&toNum(b[j]))ded.push([lab(h2[j]),toNum(b[j])]);
+    out.push({no:cl(a[0]),name:cl(a[1]),join:fdate(b[0]),rank:cl(b[1]),dept:cl(c[1]),pay,ded,payTot:toNum(c[cPay]),dedTot:toNum(b[cDed]),net:toNum(c[cNet])})}
+  if(!out.length){toast('급여대장에서 사람을 찾지 못했습니다.');return}
+  const old=S.pay.ledger[m]||{};S.pay.ledger[m]={payDate:old.payDate||m+'-25',rows:out,tot,src:file.name,sent:{}};
+  out.forEach(r=>{let h=S.pay.hr.find(x=>x.name===r.name);if(!h){h={name:r.name,rank:r.rank,dept:'노무그룹지노',join:r.join,email:'',bank:'',acct:''};S.pay.hr.push(h)}else{if(!h.rank)h.rank=r.rank;if(!h.join)h.join=r.join}});
+  ym=m;ui.wSel=out[0].name;save();render();toast(`${m.slice(0,4)}년 ${+m.slice(5)}월 급여대장에서 ${out.length}명을 불러왔습니다.`);
+}
+function slipHtml(L,r,m){const h=hrOf(r.name),n=Math.max(10,r.pay.length,r.ded.length),y=m.slice(0,4),mo=+m.slice(5),pd=L.payDate||'';
+  let body='';for(let i=0;i<n;i++){const p=r.pay[i],d=r.ded[i];body+=`<tr><td style="text-align:center">${p?esc(p[0]):'&nbsp;'}</td><td style="text-align:right">${p?won(p[1]):''}</td><td style="text-align:center">${d?esc(d[0]):''}</td><td style="text-align:right">${d?won(d[1]):''}</td></tr>`}
+  return `<div class="slip"><div style="text-align:center;font-size:27px;font-weight:700;letter-spacing:12px;padding-left:12px">급여명세서</div><div style="text-align:center;font-size:14px;color:#3F4A5C;margin-top:8px">${y}년 ${mo}월분</div>
+<div style="border-top:3px solid #1F3A6E;border-bottom:1px solid #1F3A6E;height:5px;margin:14px 0 22px"></div>
+<div style="font-size:13px;font-weight:700;margin-bottom:6px">■ 인적사항</div>
+<table style="border-top:2px solid #6B7A93;border-bottom:2px solid #6B7A93"><tbody><tr><th style="width:16%">성 명</th><td style="width:34%;text-align:center">${esc(r.name)}</td><th style="width:16%">부 서</th><td style="text-align:center">${esc(h.dept||r.dept||'노무그룹지노')}</td></tr><tr><th>직 급</th><td style="text-align:center">${esc(h.rank||r.rank||'')}</td><th>입 사 일</th><td style="text-align:center">${esc(dotDate(h.join||r.join))}</td></tr><tr><th>귀속연월</th><td style="text-align:center">${y}년 ${mo}월</td><th>지 급 일</th><td style="text-align:center">${esc(dotDate(pd))}</td></tr></tbody></table>
+<div style="display:flex;justify-content:space-between;align-items:flex-end;margin:22px 0 6px"><span style="font-size:13px;font-weight:700">■ 지급 및 공제 내역</span><span style="font-size:11px;color:#3F4A5C">(단위: 원)</span></div>
+<table style="border-top:2px solid #6B7A93;border-bottom:2px solid #6B7A93"><thead><tr><th style="width:22%">지급항목</th><th style="width:28%">지급액</th><th style="width:22%">공제항목</th><th>공제액</th></tr></thead><tbody>${body}<tr><th>지급액계</th><td style="text-align:right;font-weight:700;background:#F5F7FB">${won(r.payTot)}</td><th>공제액계</th><td style="text-align:right;font-weight:700;background:#F5F7FB">${won(r.dedTot)}</td></tr></tbody></table>
+<div style="display:flex;margin-top:22px;border-top:2px solid #1F3A6E;border-bottom:2px solid #1F3A6E"><div style="width:36%;background:#1F3A6E;color:#fff;font-weight:700;font-size:15px;letter-spacing:5px;text-align:center;padding:11px 0">차인지급액</div><div style="flex:1;text-align:right;padding:8px 14px;font-size:19px;font-weight:700">${won(r.net)} <span style="font-size:12px;font-weight:400">원</span></div></div>
+<div style="text-align:center;font-size:13px;margin-top:34px">귀하의 노고에 감사드립니다.</div><div style="text-align:center;font-size:14px;letter-spacing:1px;margin-top:26px">${pd?`${pd.slice(0,4)}년 ${+pd.slice(5,7)}월 ${+pd.slice(8)}일`:''}</div><div style="text-align:center;font-size:23px;font-weight:700;letter-spacing:12px;margin-top:14px;padding-left:12px">노무그룹지노</div></div>`}
+function vWage(){
+  const L=S.pay.ledger[ym],y=ym.slice(0,4),mo=+ym.slice(5),tab=ui.wTab;
+  const top=`<div class="head"><div><h1>급여 지급</h1><p class="desc">세무법인에서 받은 급여대장을 올려 인원별 금액을 확인하고, 송금표와 급여명세서를 만듭니다.</p></div>${monthBar()}</div>`;
+  const tabs=`<div class="row">${[['check','급여대장 확인'],['send','송금표'],['slip','급여명세서'],['hr','인사정보']].map(t=>`<button class="${tab===t[0]?'on':''}" data-act="wTab" data-v="${t[0]}">${t[1]}</button>`).join('')}</div>`;
+  const up=`<div class="drop"><div><b>${L?`${y}년 ${mo}월 급여대장이 저장되어 있습니다`:`${y}년 ${mo}월 급여대장이 아직 없습니다`}</b><div class="note">${L?`파일: ${esc(L.src||'')} · 다시 올리면 새 내용으로 바뀝니다. 급여명세서 파일을 올리면 지급일을 가져옵니다.`:'세무법인에서 받은 급여대장 엑셀(.xls)을 선택하세요. 파일 안의 귀속 월로 자동 저장됩니다.'}</div></div><label class="btn p">급여대장 파일 선택<input type="file" accept=".xls,.xlsx" data-act="wUp" class="hide"></label></div>`;
+  if(tab==='hr'){const body=S.pay.hr.map((h,i)=>`<tr>${[['name',90],['rank',80],['dept',120]].map(k=>`<td><input value="${esc(h[k[0]]||'')}" data-act="hrF" data-i="${i}" data-k="${k[0]}" aria-label="${k[0]}" style="width:${k[1]}px"></td>`).join('')}<td><input type="date" value="${esc(h.join||'')}" data-act="hrF" data-i="${i}" data-k="join" aria-label="입사일" style="width:140px"></td><td><input type="email" value="${esc(h.email||'')}" data-act="hrF" data-i="${i}" data-k="email" aria-label="이메일" style="width:200px"></td><td><input value="${esc(h.bank||'')}" data-act="hrF" data-i="${i}" data-k="bank" aria-label="은행" style="width:90px"></td><td><input value="${esc(h.acct||'')}" data-act="hrF" data-i="${i}" data-k="acct" inputmode="numeric" aria-label="계좌번호" style="width:170px"></td><td><input value="${esc(h.note||'')}" data-act="hrF" data-i="${i}" data-k="note" aria-label="비고" style="width:150px"></td><td><button class="sm" data-act="hrDel" data-i="${i}">삭제</button></td></tr>`).join('');
+    return top+tabs+`<div class="row sp"><h2>구성원 인사정보</h2><button data-act="hrAdd">구성원 추가</button></div><div class="box"><table><thead><tr><th>이름</th><th>직급</th><th>부서</th><th>입사일</th><th>이메일</th><th>은행</th><th>계좌번호</th><th>비고</th><th></th></tr></thead><tbody>${body||'<tr><td colspan="9">급여대장을 올리면 이름·직급·입사일이 자동으로 들어옵니다.</td></tr>'}</tbody></table></div><p class="note">여기의 직급·부서·입사일이 급여명세서에 들어가고, 은행·계좌번호는 송금표에 쓰입니다. 급여대장을 올릴 때 새로 나온 사람은 자동으로 추가되며, 이미 적어 둔 내용은 바뀌지 않습니다.</p>`}
+  if(!L)return top+tabs+up;
+  const sP=L.rows.reduce((s,r)=>s+r.payTot,0),sD=L.rows.reduce((s,r)=>s+r.dedTot,0),sN=L.rows.reduce((s,r)=>s+r.net,0),pm=S.pay.months[ym];
+  if(tab==='check'){const issues=[];
+    L.rows.forEach(r=>{const a=r.pay.reduce((s,x)=>s+x[1],0),d=r.ded.reduce((s,x)=>s+x[1],0);if(a!==r.payTot)issues.push(`${r.name}: 지급항목 합(${won(a)})이 지급합계(${won(r.payTot)})와 다릅니다`);if(d!==r.dedTot)issues.push(`${r.name}: 공제항목 합(${won(d)})이 공제합계(${won(r.dedTot)})와 다릅니다`);if(r.payTot-r.dedTot!==r.net)issues.push(`${r.name}: 지급합계 − 공제합계가 차인지급액과 다릅니다`)});
+    if(L.tot){if(L.tot.pay!==sP)issues.push(`파일의 지급합계 총계(${won(L.tot.pay)})가 인원별 합(${won(sP)})과 다릅니다`);if(L.tot.net!==sN)issues.push(`파일의 차인지급액 총계(${won(L.tot.net)})가 인원별 합(${won(sN)})과 다릅니다`)}
+    const body=L.rows.map(r=>{const b=pm?pm.rows.find(x=>x.name===r.name):null,bt=b?payTot(b,ym):null;return `<tr><td>${esc(r.name)}</td><td>${esc(hrOf(r.name).rank||r.rank)}</td><td class="r">${won(r.payTot)}</td><td class="r">${won(r.dedTot)}</td><td class="r"><b>${won(r.net)}</b></td><td class="r">${bt==null?'—':won(bt)}</td><td>${bt==null?chip('기초사항 없음','mute'):bt===r.payTot?chip('일치','ok'):chip('차이 '+won(r.payTot-bt),'bad')}</td><td class="w" style="max-width:none">${esc(r.pay.map(x=>x[0]+' '+won(x[1])).join(' · '))}</td></tr>`}).join('');
+    const miss=pm?pm.rows.filter(b=>payTot(b,ym)>0&&!L.rows.some(r=>r.name===b.name)).map(b=>b.name):[];
+    return top+tabs+up+tiles([['인원',L.rows.length+'명',''],['지급합계',won(sP)+'원',''],['공제합계',won(sD)+'원',''],['차인지급액 합계',won(sN)+'원','실제 송금할 금액']])+
+    `<div class="box pad" style="border-left:4px solid ${issues.length||miss.length?'#A3241A':'#1F3A6E'}"><h2>${issues.length||miss.length?'확인이 필요한 항목':'검산 결과 이상 없음'}</h2><p class="desc">${issues.length||miss.length?esc([...issues,...miss.map(n=>n+': 급여 기초사항에는 있는데 급여대장에 없습니다')].join(' / ')):'인원별 항목 합계, 지급합계 − 공제합계 = 차인지급액, 파일 총계가 모두 맞습니다.'}</p></div>
+<div class="box"><table><thead><tr><th>이름</th><th>직급</th><th class="r">지급합계</th><th class="r">공제합계</th><th class="r">차인지급액</th><th class="r">급여 기초사항 계</th><th>기초사항 대조</th><th>지급 항목</th></tr></thead><tbody>${body}<tr><td><b>합계</b></td><td></td><td class="r"><b>${won(sP)}</b></td><td class="r"><b>${won(sD)}</b></td><td class="r"><b>${won(sN)}</b></td><td class="r"><b>${pm?won(pm.rows.reduce((s,b)=>s+payTot(b,ym),0)):'—'}</b></td><td></td><td></td></tr></tbody></table></div>
+<p class="note">"급여 기초사항 계"는 세무법인에 보낸 급여 기초사항 화면의 금액입니다. 보낸 금액과 급여대장의 지급합계가 같은지 자동으로 대조합니다.</p>`}
+  if(tab==='send'){L.sent=L.sent||{};const done=L.rows.filter(r=>L.sent[r.name]).length;
+    const body=L.rows.map(r=>{const h=hrOf(r.name);return `<tr><td>${esc(r.name)}</td><td>${esc(h.bank||'')}</td><td>${esc(h.acct||'')}${h.acct?` <button class="sm" data-act="wCopy" data-v="${esc(h.acct)}">복사</button>`:' <span class="note">인사정보에서 입력</span>'}</td><td class="r"><b style="font-size:16px">${won(r.net)}</b> <button class="sm" data-act="wCopy" data-v="${r.net}">금액 복사</button></td><td><label class="note"><input type="checkbox" ${L.sent[r.name]?'checked':''} data-act="wSent" data-v="${esc(r.name)}"> 송금 완료</label></td></tr>`}).join('');
+    return top+tabs+tiles([['송금 대상',L.rows.length+'명','송금 완료 '+done+'명'],['송금 총액',won(sN)+'원','차인지급액 합계'],['남은 금액',won(L.rows.filter(r=>!L.sent[r.name]).reduce((s,r)=>s+r.net,0))+'원','']])+
+    `<div class="row sp"><h2>${y}년 ${mo}월 급여 송금표</h2><div class="row"><button data-act="wCopyAll" data-v="amt">이름·금액만 복사</button><button class="p" data-act="wCopyAll" data-v="full">전체 복사 (은행·계좌·금액·이름)</button></div></div>
+<div class="box"><table><thead><tr><th>받는 분</th><th>은행</th><th>계좌번호</th><th class="r">송금액</th><th>확인</th></tr></thead><tbody>${body}<tr><td><b>합계</b></td><td></td><td></td><td class="r"><b style="font-size:16px">${won(sN)}</b></td><td></td></tr></tbody></table></div>
+<p class="note">"금액 복사"는 쉼표 없는 숫자만 복사하므로 은행 사이트 금액 칸에 바로 붙여넣을 수 있습니다. "전체 복사"는 한 사람이 한 줄로 은행·계좌번호·금액·이름·메모 순서이며, 엑셀이나 은행의 여러 건 이체 입력 칸에 붙여넣는 용도입니다.</p>`}
+  const sel=L.rows.find(r=>r.name===ui.wSel)||L.rows[0],h=hrOf(sel.name);
+  return top+tabs+`<div class="row sp"><div class="row">${L.rows.map(r=>`<button class="sm ${r.name===sel.name?'on':''}" data-act="wSel" data-v="${esc(r.name)}">${esc(r.name)}</button>`).join('')}</div><div class="row"><label class="note">지급일 <input type="date" value="${esc(L.payDate||'')}" data-act="wDate" aria-label="지급일"></label></div></div>
+<div class="row sp"><span class="note">${h.email?`메일: ${esc(h.email)} <button class="sm" data-act="wCopy" data-v="${esc(h.email)}">복사</button>`:'메일 주소는 인사정보에서 입력할 수 있습니다.'}</span><div class="row"><button class="p" data-act="wPng">그림 파일로 저장</button><button data-act="wPrint" data-v="one">인쇄 · PDF 저장</button><button data-act="wPrint" data-v="all">전체 인쇄 (${L.rows.length}명)</button></div></div>
+<div class="box" style="padding:20px;background:#E9EDF3;display:flex;justify-content:center"><div id="slipBox" style="box-shadow:0 1px 6px rgba(0,0,0,.15)">${slipHtml(L,sel,ym)}</div></div>
+<p class="note">"그림 파일로 저장"은 메일 본문에 붙여 넣을 수 있는 PNG 파일을 만듭니다. "인쇄 · PDF 저장"은 인쇄 창에서 대상을 "PDF로 저장"으로 고르면 PDF가 됩니다. 직급·부서·입사일은 인사정보의 내용이 들어갑니다.</p>`;
+}
 function vUsers(){
   return `<div class="head"><div><h1>사용자 관리</h1><p class="desc">여기에 등록된 이메일만 계정을 만들어 이 프로그램을 쓸 수 있습니다.</p></div></div>
 <div class="box"><table><thead><tr><th>이메일</th><th>구분</th><th>등록일</th><th></th></tr></thead><tbody>${USERS.map(u=>`<tr><td>${esc(u.email)}</td><td>${u.role==='owner'?chip('대표','ok'):chip('사용자','mute')}</td><td>${esc(String(u.created_at||'').slice(0,10))}</td><td>${u.role==='owner'?'':`<button class="sm" data-act="delUser" data-v="${esc(u.email)}">삭제</button>`}</td></tr>`).join('')}</tbody></table></div>
@@ -440,7 +517,7 @@ async function loadUsers(){const r=await SB.from('dep_users').select('email,role
 function render(){
   const vs=ME&&ME.role==='owner'?[...VIEWS,['users','사용자 관리']]:VIEWS;
   $('#navl').innerHTML=vs.map(v=>`<a href="#${v[0]}" class="${v[0]===view?'on':''}">${v[1]}</a>`).join('');
-  $('#app').innerHTML=({deposits:vDeposits,invoice:vInvoice,unpaid:vUnpaid,fees:vFees,sales:vSales,clients:vClients,users:vUsers,payroll:vPayroll})[view]();
+  $('#app').innerHTML=({deposits:vDeposits,invoice:vInvoice,unpaid:vUnpaid,fees:vFees,sales:vSales,clients:vClients,users:vUsers,payroll:vPayroll,wage:vWage})[view]();
 }
 
 /* ---------- 파일 ---------- */
@@ -503,6 +580,15 @@ document.addEventListener('click',e=>{
   else if(a==='histAdd'){const c=IDX.byId[ui.edit],m=$('#hM').value,f=toNum($('#hF').value);if(!m){toast('적용 시작 월을 고르세요.');return}
     c.hist=(c.hist||[]).filter(e=>e.from!==m).concat({from:m,fee:f}).sort((x,y)=>x.from.localeCompare(y.from));c.fee=feeAt(c,new Date().toISOString().slice(0,7));save()}
   else if(a==='histDel'){const c=IDX.byId[ui.edit];c.hist=(c.hist||[]).filter(e=>e.from!==v);if(c.hist.length)c.fee=feeAt(c,new Date().toISOString().slice(0,7));save()}
+  else if(a==='wTab')ui.wTab=v;else if(a==='wSel')ui.wSel=v;
+  else if(a==='wCopy'){copyText(v);return}
+  else if(a==='wCopyAll'){const L=S.pay.ledger[ym],mo=+ym.slice(5);copyText(L.rows.map(r=>{const h=hrOf(r.name);return v==='amt'?r.name+'\t'+r.net:[h.bank||'',h.acct||'',r.net,r.name,mo+'월 급여'].join('\t')}).join('\n'),L.rows.length+'명분을 복사했습니다.');return}
+  else if(a==='wPng'){const el=document.querySelector('#slipBox .slip'),L=S.pay.ledger[ym],nm=(L.rows.find(r=>r.name===ui.wSel)||L.rows[0]).name;if(!window.html2canvas){toast('그림 도구를 불러오지 못했습니다. 새로 고친 뒤 다시 시도하세요.');return}
+    html2canvas(el,{scale:2,backgroundColor:'#ffffff'}).then(cv=>cv.toBlob(bl=>dl(`급여명세서_${ym.slice(0,4)}년 ${+ym.slice(5)}월_${nm}.png`,bl),'image/png')).catch(e=>toast('그림 파일을 만들지 못했습니다: '+((e&&e.message)||'')));return}
+  else if(a==='wPrint'){const L=S.pay.ledger[ym],list=v==='all'?L.rows:[L.rows.find(r=>r.name===ui.wSel)||L.rows[0]];$('#print').innerHTML=list.map(r=>slipHtml(L,r,ym)).join('');document.body.classList.add('pr');const t=document.title;document.title=`급여명세서_${ym.slice(0,4)}년 ${+ym.slice(5)}월_${v==='all'?'전체':list[0].name}`;
+    const done=()=>{document.body.classList.remove('pr');$('#print').innerHTML='';document.title=t;window.removeEventListener('afterprint',done)};window.addEventListener('afterprint',done);setTimeout(()=>window.print(),150);return}
+  else if(a==='hrAdd'){S.pay.hr.push({name:'',rank:'',dept:'노무그룹지노',join:'',email:'',bank:'',acct:''});save()}
+  else if(a==='hrDel'){S.pay.hr.splice(+b.dataset.i,1);save()}
   else if(a==='payCopy'){const p=S.pay.months[addMonth(ym,-1)];S.pay.months[ym]={rows:p.rows.map(r=>({name:r.name,join:r.join,note:r.note,items:{...r.items,'상여':0},ua:null,memo:'',ret:r.ret,ra:r.ra!=null?r.ra:null}))};save()}
   else if(a==='payAdd'){S.pay.months[ym].rows.push({name:'',join:'',note:'',items:{},ua:null,memo:'',ret:true});save()}
   else if(a==='payDel'){S.pay.months[ym].rows.splice(+b.dataset.i,1);save()}
@@ -537,6 +623,10 @@ document.addEventListener('change',e=>{
   if(a==='ym'){if(el.value){if(el.dataset.u)uym=el.value;else ym=el.value}}
   else if(a==='upBank'){if(el.files[0])upBank(el.files[0]);return}
   else if(a==='upCms'){if(el.files[0])upCms(el.files[0]);return}
+  else if(a==='wUp'){if(el.files[0])wageUpload(el.files[0]);return}
+  else if(a==='wSent'){const L=S.pay.ledger[ym];L.sent=L.sent||{};if(el.checked)L.sent[el.dataset.v]=true;else delete L.sent[el.dataset.v]}
+  else if(a==='wDate'){S.pay.ledger[ym].payDate=el.value}
+  else if(a==='hrF'){S.pay.hr[+el.dataset.i][el.dataset.k]=el.value.trim()}
   else if(a==='mst'){const o=S.mst[el.dataset.id]=S.mst[el.dataset.id]||{};if(el.value)o[el.dataset.k]=el.value;else delete o[el.dataset.k]}
   else if(a==='payImport'){if(el.files[0])payImport(el.files[0]);return}
   else if(a==='payF'){S.pay.months[ym].rows[+el.dataset.i][el.dataset.k]=el.value.trim()}
