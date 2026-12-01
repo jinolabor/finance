@@ -193,9 +193,9 @@ function vDeposits(){
 <td>${isC?'<span class="note">효성CMS 파일로 거래처별 확인</span>':`<input list="cl" value="${esc(c?c.name:'')}" placeholder="거래처 선택" data-act="setc" data-i="${i}" aria-label="연결 거래처" style="width:190px">`}</td>
 <td><select data-act="cat" data-i="${i}" aria-label="구분">${CATS.map(x=>`<option${x===cat?' selected':''}>${x}</option>`).join('')}</select></td>
 <td><select data-act="mem" data-i="${i}" aria-label="담당 구성원"><option value="">—</option>${MEMBERS.map(x=>`<option${x===t.mem?' selected':''}>${x}</option>`).join('')}</select></td>
-<td><input type="month" value="${esc(t.ym||'')}" data-act="tym" data-i="${i}" aria-label="귀속월" style="width:140px"></td>
+${t.mem?`<td><input type="month" value="${esc(t.ym||'')}" data-act="tym" data-i="${i}" aria-label="정산 귀속월" style="width:140px"></td>
 <td><input class="num" inputmode="decimal" value="${rateOf(t)}" data-act="rate" data-i="${i}" aria-label="수수료율" style="width:64px"></td>
-<td><input class="num" inputmode="numeric" value="${t.fee?won(t.fee):''}" data-act="fee" data-i="${i}" aria-label="수수료"></td>
+<td><input class="num" inputmode="numeric" value="${t.fee?won(t.fee):''}" data-act="fee" data-i="${i}" aria-label="수수료"></td>`:'<td></td><td></td><td></td>'}
 <td>${cat==='미분류'?chip('확인 필요','warn'):isC?chip('CMS','mute'):cat==='매출 아님'||cat==='기타 수입'?chip(cat,'mute'):chip(t.mem?'수수료 지정':'연결됨','ok')}</td>
 <td class="w">${esc(t.m||'')}</td></tr>`}).join('');
   return head('입금내역','은행 파일을 올리면 새 거래만 추가하고 거래처와 자동으로 연결합니다. 금액은 통장 입금액(부가세 포함)입니다.')+
@@ -204,8 +204,8 @@ function vDeposits(){
 <div class="row"><label class="btn p">은행 파일 선택<input type="file" accept=".xlsx,.xls,.csv" data-act="upBank" class="hide"></label><label class="btn">효성CMS 파일 선택<input type="file" accept=".xlsx,.xls,.csv" data-act="upCms" class="hide"></label></div></div>
 <div class="row"><button class="${ui.depV==='list'?'on':''}" data-act="depV" data-v="list">입금 목록</button><button class="${ui.depV==='co'?'on':''}" data-act="depV" data-v="co">거래처별 입금 횟수</button></div>
 ${ui.depV==='co'?vByClient():`<div class="row sp"><h2>입금 목록</h2><div class="row"><button class="sm ${ui.depF==='all'?'on':''}" data-act="depF" data-v="all">전체</button><button class="sm ${ui.depF==='need'?'on':''}" data-act="depF" data-v="need">확인 필요만</button></div></div>
-<div class="box"><table><thead><tr><th>일시</th><th>입금자명</th><th class="r">입금액</th><th>연결된 거래처</th><th>구분</th><th>담당</th><th>귀속월</th><th class="r">율(%)</th><th class="r">수수료</th><th>상태</th><th>메모</th></tr></thead><tbody>${body||'<tr><td colspan="11">이 달의 입금 내역이 없습니다.</td></tr>'}</tbody></table></div>
-<p class="note">담당 구성원을 고르면 그 구성원의 기본 수수료율(수수료 정산 화면에서 설정)로 수수료가 채워집니다. 건별로 율(%)이나 수수료 금액을 직접 고칠 수 있습니다.</p>`}`;
+<div class="box"><table><thead><tr><th>일시</th><th>입금자명</th><th class="r">입금액</th><th>연결된 거래처</th><th>구분</th><th>수수료 담당</th><th>정산 귀속월</th><th class="r">율(%)</th><th class="r">수수료</th><th>상태</th><th>메모</th></tr></thead><tbody>${body||'<tr><td colspan="11">이 달의 입금 내역이 없습니다.</td></tr>'}</tbody></table></div>
+<p class="note">구성원에게 수수료를 줄 건만 담당을 고르면 됩니다. 담당을 고르면 정산 귀속월(입금한 달)과 그 구성원의 기본 수수료율로 계산한 수수료가 채워집니다. 건별로 율(%)이나 수수료 금액을 직접 고칠 수 있습니다.</p>`}`;
 }
 
 function vInvoice(){
