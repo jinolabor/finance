@@ -93,7 +93,7 @@ const PAYCOLS=['기본급','식대','시간외 수당','자문수당','산전후
 const CATS=['자문료','CMS','사건·기타','기타 수입','매출 아님','미분류'];
 const HT=[["엑셀 대량 업로드 양식(전자세금계산서-일반(영세율)), 101건 ~ 1000건", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", ""], ["○ 필수항목(주황색)은 반드시 입력하셔야 합니다.\n     > 아래 '항목설명' 및 '올바른 예시' 시트를 참고하여 작성하시기 바랍니다.", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", ""], ["○ 임의로 양식을 변경[행 또는 열 추가 삭제 등]하는 경우 발급시 오류가 발생할 수 있으므로, 정해진 양식으로 작성하시기 바랍니다\n     > 실제 업로드할 DATA는 7행부터 입력하여야 하며, 최대 1000건까지 입력이 가능합니다.(1000건 초과 자료는 다른 파일에 작성 필요)", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", ""], ["     > 거래한 재화 또는 용역에 맞는 전자세금계산서 종류코드(세율종류)를 정확히 입력하셔야 합니다.(영세율에 관한 문의는 관할세무서 부가가치세 담당자에게 문의)\n     > 품목은 1건 이상 입력해야 합니다.\n     > 공급받는자 등록번호는 사업자등록번호, 주민등록번호를 입력할 수 있습니다. \n        외국인의 경우 공급받는자 등록번호(C열)에 '9999999999999'를 입력하시고, 비고란(N열)에  외국인등록번호 또는 여권번호를 입력하시기 바랍니다.\n     > 마지막 열(오른쪽 끝)의 '영수(01), 청구(02)'는 필수 항목이니 누락하지 마시기 바랍니다.(영수 : 대가를 받은 경우, 청구 : 대가를 아직 못 받은 경우)", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", ""], ["○ 처음 사용자께서는 '올바른 예시' 시트에 있는 내용을 복사ᆞ붙여넣기 하신 후 내용을 수정하시면 오류 없이 쉽게 발급하실 수 있습니다.\n     > 오류발생시 '잘못된 예시' 시트에 있는 내용들을 참고하시면 대표적인 오류 원인을 확인할 수 있습니다. \n○ 발급가능한 파일 확장자는 XLS, XLSX 입니다.\n○ 일괄발급에 도움을 받고자 하시면 국세상담센터(국번없이 126번→ 1번 → 2번)로 문의주시기 바랍니다.", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", ""], ["전자세금계산서 종류\n(01:일반, 02:영세율)", "작성일자\n(8자리,\nYYYYMMDD 형식)", "공급받는자 등록번호\n(\"-\" 없이 입력)", "공급받는자 \n종사업장번호", "공급받는자 상호", "공급받는자 성명", "공급받는자 사업장주소", "공급받는자 업태", "공급받는자 종목", "공급받는자 이메일1", "공급받는자 이메일2", "공급가액\n합계", "세액\n합계", "비고", "일자1\n(2자리, 작성년월 제외)", "품목1", "규격1", "수량1", "단가1", "공급가액1", "세액1", "품목비고1", "일자2\n(2자리, 작성년월 제외)", "품목2", "규격2", "수량2", "단가2", "공급가액2", "세액2", "품목비고2", "일자3\n(2자리, 작성년월 제외)", "품목3", "규격3", "수량3", "단가3", "공급가액3", "세액3", "품목비고3", "일자4\n(2자리, 작성년월 제외)", "품목4", "규격4", "수량4", "단가4", "공급가액4", "세액4", "품목비고4", "현금", "수표", "어음", "외상미수금", "영수(01),\n청구(02)"]];
 const VIEWS=[['deposits','입금내역'],['invoice','발행 관리'],['unpaid','미납 거래처'],['fees','수수료 정산'],['payroll','급여 기초사항'],['sales','매출 집계'],['clients','거래처 기준정보']];
-let S=null, view='deposits', ym='2026-11', uym='2026-10', ui={kakao:null,depV:'list',coQ:'',coOpen:{},depF:'all',invDay:'all',unF:'bad',mem:'이다애',clQ:'',clSt:'진행',edit:null};
+let S=null, view='deposits', ym='2026-11', uym='2026-10', ui={unMode:'now',kakao:null,depV:'list',coQ:'',coOpen:{},depF:'all',invDay:'all',unF:'bad',mem:'이다애',clQ:'',clSt:'진행',edit:null};
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const won=n=>(n==null||isNaN(n))?'—':Math.round(n).toLocaleString('ko-KR');
@@ -276,14 +276,14 @@ ${ed?`<div class="box pad"><div class="row sp"><h2>${esc(ed.name)} · 발행 설
 }
 
 function unpaidRows(){
-  const y=uym.slice(0,4),M=+uym.slice(5),dir={},cms={},lastD={};
-  S.tx.forEach(t=>{if(t.d.slice(0,4)!==y||t.d.slice(0,7)>uym||txCat(t)!=='자문료')return;const c=txClient(t);if(!c)return;dir[c.id]=(dir[c.id]||0)+t.a;if(!lastD[c.id]||t.d>lastD[c.id])lastD[c.id]=t.d});
-  const cmsMon={};if(String(S.cmsYear)===y)S.cms.forEach(m=>{const c=matchName(m.n,'cms');if(!c)return;cms[c.id]=(cms[c.id]||0)+m.ms.slice(0,M).reduce((s,x)=>s+x[0],0);const o=cmsMon[c.id]=cmsMon[c.id]||{};m.ms.forEach((x,i)=>{if(x[0])o[i+1]=(o[i+1]||0)+x[0]})});
+  const y=uym.slice(0,4),M=+uym.slice(5),dir={},cms={},lastD={},eom=ui.unMode==='eom';
+  S.tx.forEach(t=>{if(t.d.slice(0,4)!==y||(eom&&t.d.slice(0,7)>uym)||txCat(t)!=='자문료')return;const c=txClient(t);if(!c)return;dir[c.id]=(dir[c.id]||0)+t.a;if(!lastD[c.id]||t.d>lastD[c.id])lastD[c.id]=t.d});
+  const cmsMon={};if(String(S.cmsYear)===y)S.cms.forEach(m=>{const c=matchName(m.n,'cms');if(!c)return;cms[c.id]=(cms[c.id]||0)+(eom?m.ms.slice(0,M):m.ms).reduce((s,x)=>s+x[0],0);const o=cmsMon[c.id]=cmsMon[c.id]||{};m.ms.forEach((x,i)=>{if(x[0])o[i+1]=(o[i+1]||0)+x[0]})});
   return S.clients.filter(c=>c.st==='진행'&&c.fee>0).map(c=>{
     let s=1;if(c.first){if(c.first.slice(0,4)>y)return null;if(c.first.slice(0,4)===y)s=+c.first.slice(5)}
     let exp=0;const ov=S.mst[c.id]||{},cm=cmsMon[c.id]||{};for(let m=s;m<=M;m++){const k=y+'-'+String(m).padStart(2,'0');if(ov[k]==='ok')continue;let a=expAmt(c,k);if(cm[m])a=Math.min(a,cm[m]);exp+=a}
     const got=(dir[c.id]||0)+(cms[c.id]||0),diff=got-exp+(c.adj||0),mf=Math.round(feeAt(c,uym)*1.1);
-    return{c,exp,dir:dir[c.id]||0,cms:cms[c.id]||0,diff,mf,last:lastD[c.id]||'',st:diff<0?'bad':diff>=mf*2?'over':'ok'};
+    return{c,exp,dir:dir[c.id]||0,cms:cms[c.id]||0,diff,mf,last:lastD[c.id]||'',st:diff<-mf*0.05?'bad':diff>=mf*(eom?2:3)?'over':'ok'};
   }).filter(Boolean);
 }
 function vUnpaid(){
@@ -294,10 +294,12 @@ function vUnpaid(){
 <td class="r"><b>${won(r.diff)}</b></td><td>${r.st==='bad'?chip('미납 의심','bad'):r.st==='over'?chip('추가 입금 확인','warn'):chip('정상','ok')}</td><td>${esc(r.last.slice(0,10))}</td><td class="w">${esc(r.c.var?'변동 금액 거래처 · ':'')}${esc((r.c.note||'').slice(0,90))}</td></tr>`).join('');
   const arr=S.clients.filter(c=>c.arr).map(c=>`<tr><td>${esc(c.name)}</td><td>${esc(c.st)}</td><td class="w" style="max-width:none">${esc(c.arr)}</td></tr>`).join('');
   const y=uym.slice(0,4);
-  return head('미납 거래처',`${y}년 1월부터 ${+uym.slice(5)}월까지의 청구 누계와, 같은 기간에 들어온 CMS 수납·이체 입금 누계를 비교합니다.`,true)+
-  tiles([['미납 의심',bad.length+'곳',won(-bad.reduce((s,r)=>s+r.diff,0))+'원'],['추가 입금 확인',over.length+'곳','2개월분 이상 더 들어온 곳'],['정상',(rs.length-bad.length-over.length)+'곳',''],['비교 대상',rs.length+'곳','진행 중 거래처']])+
+  const eom=ui.unMode==='eom';
+  return head('미납 거래처',eom?`${y}년 1월부터 ${+uym.slice(5)}월까지의 청구 누계와, ${+uym.slice(5)}월 말일까지 들어온 입금만 비교합니다. (월말 시점의 미수금)`:`${y}년 1월부터 ${+uym.slice(5)}월분까지의 청구 누계와, 오늘까지 들어온 입금 전부를 비교합니다. (지금 연락할 곳)`,true)+
+  tiles([['미납 의심',bad.length+'곳',won(-bad.reduce((s,r)=>s+r.diff,0))+'원'],['추가 입금 확인',over.length+'곳',eom?'2개월분 이상 더 들어온 곳':'3개월분 이상 더 들어온 곳'],['정상',(rs.length-bad.length-over.length)+'곳',''],['비교 대상',rs.length+'곳','진행 중 거래처']])+
   (String(S.cmsYear)!==y?`<p class="note">${y}년 효성CMS 수납 자료가 없어 CMS 거래처는 모두 미납으로 보입니다. 해당 연도 CMS 파일을 올려 주세요.</p>`:'')+
-  `<div class="row sp"><div class="row"><button class="sm ${ui.unF==='bad'?'on':''}" data-act="unF" data-v="bad">미납 의심</button><button class="sm ${ui.unF==='over'?'on':''}" data-act="unF" data-v="over">추가 입금 확인</button><button class="sm ${ui.unF==='all'?'on':''}" data-act="unF" data-v="all">전체</button></div><button data-act="xUnpaid">엑셀 내려받기</button></div>
+  `<div class="row"><button class="${eom?'':'on'}" data-act="unMode" data-v="now">오늘까지 입금 반영</button><button class="${eom?'on':''}" data-act="unMode" data-v="eom">월말 기준으로 보기</button><span class="note">${eom?'결산·월말 보고용입니다. 그 달 이후에 낸 돈은 세지 않습니다.':'거래처별 입금 횟수의 월별 칸과 같은 기준입니다.'}</span></div>
+<div class="row sp"><div class="row"><button class="sm ${ui.unF==='bad'?'on':''}" data-act="unF" data-v="bad">미납 의심</button><button class="sm ${ui.unF==='over'?'on':''}" data-act="unF" data-v="over">추가 입금 확인</button><button class="sm ${ui.unF==='all'?'on':''}" data-act="unF" data-v="all">전체</button></div><button data-act="xUnpaid">엑셀 내려받기</button></div>
 <div class="box"><table><thead><tr><th>거래처</th><th>납부 방식</th><th class="r">월 청구액</th><th class="r">청구 누계</th><th class="r">CMS 수납</th><th class="r">이체 입금</th><th class="r">조정액</th><th class="r">차액</th><th>상태</th><th>최근 이체일</th><th>메모</th></tr></thead><tbody>${body||'<tr><td colspan="11">해당하는 거래처가 없습니다.</td></tr>'}</tbody></table></div>
 <p class="note">청구 누계는 거래처 기준정보의 금액 변경 이력을 반영하고, CMS가 출금된 달은 실제 수납액을 넘지 않게 계산합니다. 확인한 뒤 조정액 칸에 차이만큼 넣으면(예: 100,000) 차액에 반영됩니다. 추가 입금 확인은 사건 수수료처럼 자문료가 아닌 입금이 자문료로 분류된 경우가 많으니, 입금내역에서 구분을 '사건·기타'로 바꾸면 빠집니다. 말일 약정 CMS는 월말이 지나야 수납되므로, 이번 달은 다음 달 초 CMS 파일을 올린 뒤에 보세요.</p>
 <h2>미납 정리 메모가 있는 거래처</h2><div class="box"><table><thead><tr><th>거래처</th><th>상태</th><th>미납 정리</th></tr></thead><tbody>${arr}</tbody></table></div>`;
@@ -476,7 +478,7 @@ document.addEventListener('click',e=>{
   const b=e.target.closest('[data-act]');if(!b||b.tagName==='INPUT'||b.tagName==='SELECT')return;const a=b.dataset.act,v=b.dataset.v;
   if(a==='mon'){if(b.dataset.u)uym=addMonth(uym,+b.dataset.d);else ym=addMonth(ym,+b.dataset.d)}
   else if(a==='depF')ui.depF=v;else if(a==='depV')ui.depV=v;else if(a==='coF')ui.coF=v;
-  else if(a==='coAll'){ui.coOpen={};if(v==='1')document.querySelectorAll('details[data-co]').forEach(d=>ui.coOpen[d.dataset.co]=1)}else if(a==='invDay')ui.invDay=v;else if(a==='unF')ui.unF=v;else if(a==='memTab')ui.mem=v;else if(a==='clSt')ui.clSt=v;
+  else if(a==='coAll'){ui.coOpen={};if(v==='1')document.querySelectorAll('details[data-co]').forEach(d=>ui.coOpen[d.dataset.co]=1)}else if(a==='invDay')ui.invDay=v;else if(a==='unF')ui.unF=v;else if(a==='unMode')ui.unMode=v;else if(a==='memTab')ui.mem=v;else if(a==='clSt')ui.clSt=v;
   else if(a==='doneAll'){S.clients.filter(c=>isTarget(c,ym)&&(ui.invDay==='all'||(c.day||'미지정')===ui.invDay||(ui.invDay==='var'&&c.var))).forEach(c=>{if(invAmt(c,ym)!=null)invSet(ym,c.id,'done',true)});save()}
   else if(a==='xInv'){const o=S.invOpt,list=S.clients.filter(c=>isTarget(c,ym)&&invAmt(c,ym)!=null&&(ui.invDay==='all'||(c.day||'미지정')===ui.invDay||(ui.invDay==='var'&&c.var))).sort((x,y)=>issueDate(x,ym).localeCompare(issueDate(y,ym))||x.name.localeCompare(y.name,'ko'));
     if(!list.length){toast('내보낼 발행 대상이 없습니다.');return}
